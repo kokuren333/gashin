@@ -1,0 +1,72 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+<Base title="共有問題インポート | 臥薪嘗胆" noindex={true}>
+<h1>インポート</h1>
+<p>エージェント／ChatGPTが返した成果物zip（manifest.json＋questions.json＋explanations.json）か、単一JSON（bundle）を貼り付けてください。</p>
+<form id="imp" class="sh-form">
+<label>成果物zip<input type="file" id="zip" accept=".zip"></label>
+<label>またはJSON貼付<textarea id="json" class="sh-out" placeholder='{"manifest":{...},"questions":[...],"explanations":[...]}'></textarea></label>
+<label>保存先<select id="visibility">
+<option value="local">端末内のみ（Local）</option>
+<option value="unlisted">リンク限定共有（Unlisted）</option>
+<option value="public">公開ライブラリ（Public・現在ゲート中）</option></select></label>
+<label><input type="checkbox" id="rights"> 自作または権利処理済みの問題であることを確認しました</label>
+<div class="sh-row"><button class="btn btn-primary" type="submit">検証して保存</button></div>
+</form>
+<div id="result"></div>
+<style>
+.sh-form label{display:block;margin:14px 0 4px;font-weight:700}
+.sh-form input[type=text],.sh-form input[type=number],.sh-form select,.sh-form textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--hairline-strong);background:var(--surface);color:var(--text);font:inherit;box-sizing:border-box}
+.sh-row{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.sh-warn{padding:12px;border-radius:12px;background:var(--info-face);margin:12px 0}
+.sh-err{white-space:pre-wrap;word-break:break-word}
+.sh-opt{display:block;padding:12px;margin:8px 0;border-radius:12px;border:1px solid var(--hairline-strong);cursor:pointer}
+.sh-opt.correct{outline:2px solid var(--correct,#2a7)} .sh-opt.wrong{outline:2px solid var(--incorrect,#c33)}
+textarea.sh-out{min-height:180px}
+</style>
+<script>
+import { validateBundle, retryPrompt, unzipGuarded, bundleFromZip } from '../../modules/shared-sets/core';
+import { localPut, esc } from '../../modules/shared-sets/local';
+
+async function copyText(text){
+  try{ if(window.isSecureContext && navigator.clipboard){ await navigator.clipboard.writeText(text); return true; } }catch(e){}
+  const ta=document.createElement('textarea');
+  ta.value=text; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta);
+  ta.focus(); ta.select(); try{ ta.setSelectionRange(0,ta.value.length); }catch(e){}
+  let ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+  ta.remove(); return ok;
+}
+const result=document.getElementById('result');
+document.getElementById('imp').addEventListener('submit',async e=>{e.preventDefault();
+ result.innerHTML='検証中…';
+ try{
+  const vis=document.getElementById('visibility').value;
+  let bundle;
+  const zip=document.getElementById('zip').files[0];
+  if(zip) bundle=bundleFromZip(await unzipGuarded(zip));
+  else { let t=document.getElementById('json').value.trim();
+    t=t.replace(/^```(?:json)?/,'').replace(/```$/,'').trim(); bundle=JSON.parse(t); }
+  const errs=validateBundle(bundle,vis);
+  if(errs.length){ result.innerHTML=`<div class="sh-warn"><p>検証不合格（${errs.length}件）</p>
+    <pre class="sh-err">${esc(errs.map(x=>x.path+': 期待='+x.expected+' / 実測='+x.actual).join('\n'))}</pre>
+    <button class="btn btn-ghost" id="retry">AI修正用プロンプトをコピー</button></div>`;
+    document.getElementById('retry').onclick=async ev=>{const ok=await copyText(retryPrompt(errs));
+      ev.target.textContent=ok?'コピーしました':'コピー失敗（再試行）';}; return; }
+  if(vis==='local'){ const id='local-'+Date.now().toString(36);
+    await localPut({id,bundle,createdAt:new Date().toISOString()});
+    result.innerHTML=`<p>端末内に保存しました。</p><a class="btn btn-primary" href="/shared/play/${id}/">演習する</a>`; return; }
+  if(!document.getElementById('rights').checked){result.innerHTML='<div class="sh-warn">権利確認にチェックしてください。</div>';return;}
+  const r=await fetch('/api/shared/sets',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({bundle,visibility:vis})});
+  const d=await r.json();
+  if(!r.ok){result.innerHTML=`<div class="sh-warn">${esc(d.error||r.status)}<pre class="sh-err">${esc(JSON.stringify(d.errors||'',null,2))}</pre></div>`;return;}
+  result.innerHTML=`<p>保存しました（${esc(d.visibility)}）。</p>
+   <p>演習URL: <a href="${d.url}">${d.url}</a></p>
+   <div class="sh-warn">管理トークン（この画面で1度だけ表示。差し替え・削除に必要）:<br><code>${esc(d.manageToken)}</code><br>
+   <a href="/shared/manage/${d.setId}/">管理画面</a></div>
+   <a class="btn btn-primary" href="${d.url}">演習する</a>`;
+ }catch(err){ result.innerHTML=`<div class="sh-warn">${esc(err.message||err)}</div>`; }
+});
+</script>
+</Base>

@@ -11,7 +11,10 @@ export const onRequest = defineMiddleware(async ({ locals, request, url, params 
   if (denied) return denied;
   const respond = (response: Response, policy?: string) => headersFor(env, response, policy);
   if (url.pathname.startsWith('/__gashin_cache__')) return respond(new Response('Not found', { status: 404 }));
+  if (/^\/(?:shared|api\/shared)(?:\/|$)/.test(url.pathname) && env?.ENABLE_SHARED_SETS !== 'true')
+    return respond(new Response('Not found', { status: 404 }));
   if (/^\/(?:api|data)(?:\/|$)/.test(url.pathname)) return respond(await next());
+  if (/^\/shared(?:\/|$)/.test(url.pathname)) return respond(await next());
   // Page routes have one canonical form, with a trailing slash (V3 `trailingSlash: 'always'`), so
   // canonical/og:url and the HTML cache key never see the slash-less variant. Files (a dot in the
   // last segment), /api, /data (handled above) and /404 (target of page-level Astro.rewrite) are left alone.

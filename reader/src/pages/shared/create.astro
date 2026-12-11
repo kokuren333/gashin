@@ -1,0 +1,62 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+<Base title="共有問題を作る | 臥薪嘗胆" noindex={true}>
+<h1>問題セットを作る</h1>
+<p>条件を入力すると、エージェントやChatGPTに渡すキットzip／コピペ用プロンプトを生成します。コピペ用プロンプトは単体で、相手に問題zip（gashin-set-*.zip）を作成して返させる指示になっています。返ってきたzipやJSONを<a href="/shared/import/">インポート</a>してください。</p>
+<form id="kit" class="sh-form">
+<label>テーマ<input type="text" name="theme" placeholder="例: 循環器・心電図の基礎"></label>
+<label>問題数<input type="number" name="count" value="10" min="1" max="200"></label>
+<label>問題形式<select name="format"><option>五肢択一（1つ選べ）</option><option>五肢択二（2つ選べ）</option><option>症例問題中心</option><option>計算問題含む</option></select></label>
+<label>資格カテゴリ<input type="text" name="category" placeholder="medical / general など"></label>
+<label>参考資料URL（1行に1つ）<textarea name="urls" rows="3"></textarea></label>
+<label>追加指示<textarea name="extra" rows="3" placeholder="難易度、対象者、避けたい話題など"></textarea></label>
+<label>参考資料ファイル（キットzipに同梱）<input type="file" name="materials" multiple></label>
+<label><input type="checkbox" name="faithful"> 忠実モード（既存問題集を一言一句変えずに問題化）</label>
+<div class="sh-warn" id="faithful-warn" hidden>忠実モードは原則「端末内のみ」保存です。公開・リンク共有は、PDL-1.0／CC0等の権利が確認できる場合のみ可能です。</div>
+<div class="sh-row"><button class="btn btn-primary" type="button" id="dl">キットzipをダウンロード</button>
+<button class="btn btn-ghost" type="button" id="copy">プロンプトをコピー</button></div>
+<label>生成プロンプト<textarea class="sh-out" id="prompt" readonly></textarea></label>
+</form>
+<style>
+.sh-form label{display:block;margin:14px 0 4px;font-weight:700}
+.sh-form input[type=text],.sh-form input[type=number],.sh-form select,.sh-form textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--hairline-strong);background:var(--surface);color:var(--text);font:inherit;box-sizing:border-box}
+.sh-row{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.sh-warn{padding:12px;border-radius:12px;background:var(--info-face);margin:12px 0}
+.sh-err{white-space:pre-wrap;word-break:break-word}
+.sh-opt{display:block;padding:12px;margin:8px 0;border-radius:12px;border:1px solid var(--hairline-strong);cursor:pointer}
+.sh-opt.correct{outline:2px solid var(--correct,#2a7)} .sh-opt.wrong{outline:2px solid var(--incorrect,#c33)}
+textarea.sh-out{min-height:180px}
+</style>
+<script>
+import { buildPrompt, buildKitFiles, zipStore } from '../../modules/shared-sets/core';
+const form=document.getElementById('kit');
+function input(){const f=new FormData(form);return {theme:f.get('theme'),count:Number(f.get('count')||10),
+ format:f.get('format'),category:f.get('category'),urls:f.get('urls'),extra:f.get('extra'),faithful:!!f.get('faithful')};}
+function refresh(){document.getElementById('prompt').value=buildPrompt(input(),'copy');
+ document.getElementById('faithful-warn').hidden=!input().faithful;}
+form.addEventListener('input',refresh);refresh();
+
+async function copyText(text,srcEl){
+  try{ if(window.isSecureContext && navigator.clipboard){ await navigator.clipboard.writeText(text); return true; } }catch(e){}
+  const ta=srcEl||document.createElement('textarea');
+  if(!srcEl){ ta.value=text; ta.style.position='fixed'; ta.style.opacity='0'; document.body.appendChild(ta); }
+  ta.focus(); ta.select(); try{ ta.setSelectionRange(0,ta.value.length); }catch(e){}
+  let ok=false; try{ ok=document.execCommand('copy'); }catch(e){}
+  if(!srcEl) ta.remove();
+  return ok;
+}
+document.getElementById('copy').onclick=async()=>{
+ const ta=document.getElementById('prompt'),btn=document.getElementById('copy');
+ const ok=await copyText(ta.value,ta);
+ btn.textContent=ok?'コピーしました':'選択しました（長押しでコピー）';
+ setTimeout(()=>btn.textContent='プロンプトをコピー',2500);};
+document.getElementById('dl').onclick=async()=>{
+ const k=input();
+ const files=buildKitFiles(k);
+ for(const file of form.materials.files) files.push({name:'sources/'+file.name.replace(/[^A-Za-z0-9._-]/g,'_'),
+   data:new Uint8Array(await file.arrayBuffer())});
+ const a=document.createElement('a');a.href=URL.createObjectURL(zipStore(files));
+ const slug=(k.theme||'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-+|-+$/g,'').toLowerCase().slice(0,40)||'shared-set';a.download='gashin-kit-'+slug+'.zip';a.click();URL.revokeObjectURL(a.href);};
+</script>
+</Base>

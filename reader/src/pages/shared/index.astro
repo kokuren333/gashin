@@ -1,0 +1,42 @@
+---
+import Base from '../../layouts/Base.astro';
+---
+<Base title="共有問題 | 臥薪嘗胆" noindex={true}>
+<h1>共有問題</h1>
+<p>コミュニティ共有（未査読）の問題セットです。公式過去問とは分離されています。</p>
+<div class="sh-row"><a class="btn btn-primary" href="/shared/create/">問題セットを作る</a>
+<a class="btn btn-ghost" href="/shared/import/">インポート</a></div>
+<h2>端末内の問題</h2><div id="local-list">読み込み中…</div>
+<h2>公開ライブラリ</h2>
+<form id="search" class="sh-form"><label>キーワード<input type="text" name="q" placeholder="タイトル・説明・タグ"></label>
+<label>並び替え<select name="sort"><option value="new">新着</option><option value="plays">演習回数</option><option value="count">問題数</option></select></label>
+<div class="sh-row"><button class="btn btn-primary" type="submit">検索</button></div></form>
+<div id="public-list"></div>
+<style>
+.sh-form label{display:block;margin:14px 0 4px;font-weight:700}
+.sh-form input[type=text],.sh-form input[type=number],.sh-form select,.sh-form textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--hairline-strong);background:var(--surface);color:var(--text);font:inherit;box-sizing:border-box}
+.sh-row{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0}
+.sh-warn{padding:12px;border-radius:12px;background:var(--info-face);margin:12px 0}
+.sh-err{white-space:pre-wrap;word-break:break-word}
+.sh-opt{display:block;padding:12px;margin:8px 0;border-radius:12px;border:1px solid var(--hairline-strong);cursor:pointer}
+.sh-opt.correct{outline:2px solid var(--correct,#2a7)} .sh-opt.wrong{outline:2px solid var(--incorrect,#c33)}
+textarea.sh-out{min-height:180px}
+</style>
+<script>
+import { localAll, esc } from '../../modules/shared-sets/local';
+const ll=document.getElementById('local-list');
+localAll().then(sets=>{ ll.innerHTML=sets.length?sets.map(s=>
+ `<div class="card"><a class="stretched" href="/shared/play/${s.id}/">${esc(s.bundle.manifest.title)}</a><p>${esc(s.bundle.manifest.description)}（${s.bundle.questions.length}問・端末内）</p></div>`).join('')
+ :'<p>まだありません。「問題セットを作る」から作成できます。</p>';});
+async function search(q='',sort='new'){
+  const r=await fetch(`/api/shared/sets?q=${encodeURIComponent(q)}&sort=${sort}`);const d=await r.json();
+  document.getElementById('public-list').innerHTML=d.sets?.length?d.sets.map(s=>
+   `<div class="card"><a class="stretched" href="/shared/play/${s.setId}/">${esc(s.title)}</a>
+    <p>${esc(s.description)}（${s.questionCount}問・演習${s.playCount}回・${esc(s.authorDisplayName||'anonymous')}#${esc(s.authorHash)}）</p>
+    <p>${(s.tags||[]).map(t=>'#'+esc(t)).join(' ')}</p></div>`).join('')
+   :'<p>公開セットはまだありません（MVPでは端末内＋リンク限定が中心です）。</p>';}
+search();
+document.getElementById('search').addEventListener('submit',e=>{e.preventDefault();
+  const f=new FormData(e.target);search(f.get('q'),f.get('sort'));});
+</script>
+</Base>

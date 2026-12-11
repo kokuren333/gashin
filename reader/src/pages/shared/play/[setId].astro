@@ -1,0 +1,303 @@
+---
+import Base from '../../../layouts/Base.astro';
+const { setId } = Astro.params;
+---
+<Base title="共有問題演習 | 臥薪嘗胆" noindex={true} practice>
+<div id="runner" data-host-kind="shared" data-set-id={setId}>
+  <div class="pr-top" data-glass="bar">
+    <div class="pr-row pr-main-row"><span class="pr-brand"><span>臥薪嘗胆</span></span><a class="pr-exit" href="/shared/">× 中断</a><span class="pr-title">共有問題</span></div>
+  </div>
+  <div class="pr-body"><p class="meta">読み込み中…</p></div>
+</div>
+<p class="meta qid-line">セットID: <span>{setId}</span> ／ コミュニティ共有（未査読） ／ <a class="qid-family" href="https://slophilia.com">A SLOPHILIA PROJECT</a></p>
+<style is:global>
+/* shared runner: main-runner markup/classes (pr-top/pr-body/pr-foot/qv/opt) are reused as-is;
+   only the long set title needs ellipsis so the top bar keeps the main runner's one-row shape. */
+.sh-pr-title{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sh-desc-line{padding:0 var(--s2)}
+</style>
+<script>
+import { localGet } from '../../../modules/shared-sets/local';
+import { renderBlocks, renderOptions, selectInstruction, esc } from '../../../lib/render';
+import { shareGroupHtml, wireShareCopy } from '../../../lib/share';
+import { ICON } from '../../../lib/icons';
+import { BRAND_ICON } from '../../../lib/assets';
+import { exprSrc } from '../../../client/expressions';
+
+const host = document.getElementById('runner')!;
+const setId = host.dataset.setId!;
+const BOOKMARK_ICON = ICON.bookmark.replace('<svg ', '<svg width="18" height="18" ');
+const PREV_GLYPH = '◀︎', NEXT_GLYPH = '▶︎';
+const OPT_STATE_TEXT: Record<string,string> = {
+  'picked-correct':'○ 選んで正解','picked-wrong':'× 選んで不正解',
+  'missed':'○ 正答（選ぶべきだった）','none-multi':'－ 選ばず正解'};
+
+let manifest:any = null, questions:any[] = [], explanations:any[] = [], localBundle:any = null;
+let index = 0, showingSummary = false;
+const answers = new Map<string,string[]>();   // qid -> picked labels (answered only)
+const results = new Map<string,any>();        // qid -> {correct, answerLabels, picked}
+const revealed = new Set<string>();           // 解答だけ見る (not recorded as answered)
+const explByQid = new Map<string,any>();
+const bmKey = 'history:shared:bookmarks:' + setId;
+const bookmarks = new Set<string>(JSON.parse(localStorage.getItem(bmKey) || '[]'));
+
+const q = () => questions[index];
+const selectCount = (x:any) => x.response?.selectCount || 1;
+const isMulti = (x:any) => selectCount(x) > 1 || !!x.response?.selectAll;
+function normBlocks(blocks:any[] = []):any[] {
+  return blocks.map((b:any) => {
+    if (b.type === 'figure') return { type:'paragraph', text: b.caption || '［図］' };
+    if (b.type === 'table') return { ...b, rows:(b.rows||[]).map((r:any[]) => r.map((c:any) => typeof c === 'string' ? c : (c?.text ?? ''))) };
+    return b;
+  });
+}
+function adapt(x:any) {
+  return { ...x, content: normBlocks(x.content),
+    options: (x.options||[]).map((o:any) => ({ ...o, blocks: normBlocks(o.blocks) })),
+    response: x.response || { type:'choice', selectCount:1 } };
+}
+
+function topBar() {
+  const n = questions.length, pct = n ? Math.round(((index+1)/n)*100) : 0;
+  const url = location.origin + location.pathname;
+  return `<div class="pr-top" data-glass="bar">
+<div class="pr-row pr-main-row"><a class="pr-brand" href="/" aria-label="臥薪嘗胆 トップへ"><img src="${BRAND_ICON.mark}" alt="" width="24" height="24"><span>臥薪嘗胆</span></a><a class="pr-exit" href="/shared/" title="中断して共有問題ライブラリへ戻ります">× 中断</a><span class="pr-title sh-pr-title" title="${esc(manifest.title)}">${esc(manifest.title)}</span>${n>1?`<span class="pr-pos">${index+1}/${n}</span>`:''}</div>
+${n>1?`<div class="progress" aria-hidden="true"><span style="width:${pct}%"></span></div>`:''}
+<div class="pr-row pr-tools"><span class="pr-spacer"></span><button type="button" class="icon-btn" data-act="bookmark" aria-pressed="${bookmarks.has(q().id)}">${BOOKMARK_ICON}<span class="icon-btn-l">ブックマーク</span></button>
+<details class="share-pop"><summary class="icon-btn">共有</summary>${shareGroupHtml({ title: manifest.title, hashtags:['臥薪嘗胆','共有問題'], url })}</details></div>
+</div>`;
+}
+
+function footer() {
+  const first = index === 0, last = index === questions.length - 1;
+  const done = results.has(q().id) || revealed.has(q().id);
+  let main = '', sub = '';
+  if (!done) {
+    sub = `<div class="pr-foot-sub"><button type="button" class="btn btn-foot-sub" data-act="reveal">解答だけ見る</button></div>`;
+    main = `<button type="button" class="btn btn-primary btn-cta" data-act="answer" disabled>解答する</button>`;
+  } else {
+    sub = `<div class="pr-foot-sub"><button type="button" class="btn btn-foot-sub" data-act="retry">もう一度解く</button></div>`;
+    main = last
+      ? `<button type="button" class="btn btn-primary btn-cta" data-act="finish">結果を見る</button>`
+      : `<button type="button" class="btn btn-primary btn-cta" data-act="next">次の問題へ</button>`;
+  }
+  const prev = questions.length > 1
+    ? `<button type="button" class="btn btn-ghost btn-nav" data-act="pnav-prev" aria-label="前の問題"${first?' disabled':''}>${PREV_GLYPH}</button>`
+    : '<span class="btn-nav" aria-hidden="true"></span>';
+  const next = questions.length > 1
+    ? `<button type="button" class="btn btn-ghost btn-nav" data-act="pnav-next" aria-label="次の問題"${last?' disabled':''}>${NEXT_GLYPH}</button>`
+    : '<span class="btn-nav" aria-hidden="true"></span>';
+  return `<footer class="pr-foot" data-glass="capsule"><div class="pr-foot-in">${prev}<div class="pr-foot-c">${sub}${main}</div>${next}</div></footer>`;
+}
+
+function counterText(x:any, picked:number) {
+  if (!isMulti(x) || x.response?.selectAll) return selectInstruction(adapt(x));
+  const rest = selectCount(x) - picked;
+  return rest > 0 ? `あと${rest}個選択（${selectCount(x)}つ選べ）` : `${selectCount(x)}つ選択済み — 解答できます`;
+}
+
+function explanationHtml(x:any) {
+  const ex = explByQid.get(x.id) || explanations.find((e:any) => e.questionId === x.id);
+  if (!ex) return '';
+  const ans = results.get(x.id)?.answerLabels || [];
+  const opts = ex.optionAnalyses || [];
+  const advice = typeof ex.aiAdvice === 'string' ? ex.aiAdvice : '';
+  const yomiTitle = ex.yomimono && typeof ex.yomimono === 'object' ? (ex.yomimono.title || '') : '';
+  const yomiBody = typeof ex.yomimono === 'string' ? ex.yomimono
+    : (ex.yomimono && typeof ex.yomimono === 'object' ? (ex.yomimono.body || '') : '');
+  const DISC_CTL = '<span class="disc-ctl" aria-hidden="true"><span class="disc-chev"></span></span>';
+  return `<section class="panel panel-ai" aria-label="解説"><h2 class="panel-h">解説 <span class="badge badge-ai">コミュニティ共有（未査読）</span></h2>
+${ex.summary?`<h3 class="expl-h">要旨</h3><p>${esc(ex.summary)}</p>`:''}
+${ex.keyPoints?.length?`<ul class="expl-take">${ex.keyPoints.map((t:string)=>`<li>${esc(t)}</li>`).join('')}</ul>`:''}
+${opts.length?`<h3 class="expl-h">選択肢ごとの解説</h3><dl class="expl-opts">${opts.map((o:any)=>{
+  const ok = o.verdict ? o.verdict === 'correct' : ans.includes(o.label);
+  return `<dt>${esc(o.label)} <span class="${ok?'mark-ok':'mark-ng'}">${ok?'○ 正答':'×'}</span></dt><dd>${esc(o.explanation)}</dd>`;}).join('')}</dl>`:''}
+${advice?`<div class="advice"><img class="kuma kuma-teaching" src="${exprSrc('teaching' as any)}" alt="薪KUMA" width="48" height="48" onerror="this.onerror=null;this.src='/brand/kuma-256.png?v=glass-b2'"><div class="advice-body"><h3 class="expl-h expl-advice-h">AI ADVICE</h3><p>${esc(advice)}</p></div></div>`:''}
+${yomiBody?`<details class="expl-yomi disc"><summary><span class="disc-title">読み物</span>${DISC_CTL}</summary><div class="disc-body">${yomiTitle?`<h3 class="expl-h">${esc(yomiTitle)}</h3>`:''}<p>${esc(yomiBody)}</p></div></details>`:''}
+${ex.uncertainFlags?.length?`<p class="meta">${ex.uncertainFlags.map((u:string)=>esc(u)).join('／')}</p>`:''}</section>`;
+}
+
+function resultHtml(x:any) {
+  const r = results.get(x.id); if (!r) return '';
+  const viewOnly = revealed.has(x.id) && !answers.has(x.id);
+  const status = viewOnly
+    ? '<p class="res-status res-view"><span class="sym" aria-hidden="true">●</span> 正答を表示</p>'
+    : r.correct
+      ? '<p class="res-status res-ok"><span class="sym" aria-hidden="true">○</span> 正解</p>'
+      : '<p class="res-status res-ng"><span class="sym" aria-hidden="true">×</span> 不正解</p>';
+  const cheer = viewOnly ? '' : r.correct ? 'その調子。火が育っています。' : '大丈夫。間違いは次の薪になります。';
+  const expr = viewOnly ? 'normal' : r.correct ? 'joy' : 'encourage';
+  return `${viewOnly?'<p class="review-note view-only-note">解答だけを表示しています。この問題は未回答として扱われ、履歴には記録されません。</p>':''}
+<div class="res-head"><div class="res-say">${status}${cheer?`<p class="res-cheer">${cheer}</p>`:''}<p class="res-chips"><span class="badge badge-ai">コミュニティ共有（未査読）</span></p></div><span class="kuma-stand kuma-stand-result"><img class="kuma kuma-result" src="${exprSrc(expr as any)}" alt="薪KUMA" width="120" height="120" onerror="this.onerror=null;this.src='/brand/kuma-256.png?v=glass-b2'"></span></div>
+<div class="res-rows">${viewOnly?'':`<div class="res-row"><span class="res-k">あなたの解答</span><span class="res-v">${esc((r.picked||[]).join(', ') || '（未解答）')}</span></div>`}<div class="res-row"><span class="res-k">正答</span><span class="res-v">${esc((r.answerLabels||[]).join(', '))}</span></div></div>
+${explanationHtml(x)}`;
+}
+
+function paintGraded(x:any) {
+  const r = results.get(x.id); if (!r) return;
+  const viewOnly = revealed.has(x.id) && !answers.has(x.id);
+  const picked = new Set(r.picked || []), ans = new Set(r.answerLabels || []);
+  host.querySelectorAll<HTMLElement>('.opt').forEach((row) => {
+    const lab = row.dataset.label!;
+    const st = ans.has(lab) ? (picked.has(lab) ? 'picked-correct' : 'missed')
+      : picked.has(lab) ? 'picked-wrong' : 'none';
+    row.classList.add('is-graded', `st-${st}`);
+    row.classList.toggle('is-selected', picked.has(lab));
+    const s = row.querySelector('.opt-state');
+    if (s) s.textContent = viewOnly ? (st === 'missed' ? '○ 正答' : '')
+      : st === 'none' ? (isMulti(x) ? OPT_STATE_TEXT['none-multi'] : '') : OPT_STATE_TEXT[st];
+    const inp = row.querySelector<HTMLInputElement>('input');
+    if (inp) { inp.checked = picked.has(lab); inp.disabled = true; }
+  });
+}
+
+function show(i:number) {
+  index = Math.max(0, Math.min(i, questions.length - 1));
+  showingSummary = false;
+  const x = adapt(q());
+  const instr = counterText(q(), (answers.get(q().id) || []).length);
+  host.innerHTML = `${topBar()}<div class="pr-body">
+<article class="qv" data-qid="${esc(q().id)}"><div class="q-head"><h1 class="q-num">問${index+1}</h1><span class="badge badge-ai">コミュニティ共有（未査読）</span></div><div class="q-stem">${renderBlocks(x.content, {}, new Set((x.options||[]).map((o:any)=>o.label)))}</div>${renderOptions(x, {})}</article>
+${instr?`<p class="counter" data-counter aria-live="polite">${esc(instr)}</p>`:''}
+<div class="pr-result" data-result ${results.has(q().id)?'':'hidden'}>${results.has(q().id)?resultHtml(q()):''}</div>
+${manifest.description?`<p class="meta sh-desc-line">${esc(manifest.description)}</p>`:''}
+</div>${footer()}`;
+  wireShareCopy(host);
+  if (results.has(q().id)) paintGraded(q());
+  document.title = `${manifest.title} 問${index+1}｜共有問題｜臥薪嘗胆`;
+  window.scrollTo({ top: 0 });
+}
+
+function selected() {
+  return [...host.querySelectorAll<HTMLInputElement>('.pr-body input[name="ans"]:checked')].map((i) => i.value);
+}
+function canAnswer() {
+  const n = selected().length;
+  return isMulti(q()) && !q().response?.selectAll ? n === selectCount(q()) : n >= 1;
+}
+function onChange() {
+  host.querySelectorAll<HTMLInputElement>('.pr-body input[name="ans"]').forEach((inp) =>
+    inp.closest('.opt')?.classList.toggle('is-selected', inp.checked));
+  const btn = host.querySelector<HTMLButtonElement>('[data-act="answer"]');
+  if (btn) btn.disabled = !canAnswer();
+  const c = host.querySelector('[data-counter]');
+  if (c) c.textContent = counterText(q(), selected().length);
+}
+
+async function gradeOne(picked:string[]) {
+  const x = q();
+  if (localBundle) {
+    const ans = x.grading?.answerLabels || [];
+    const ex = explanations.find((e:any) => e.questionId === x.id);
+    if (ex) explByQid.set(x.id, ex);
+    return { questionId:x.id, correct: picked.length===ans.length && ans.every((a:string)=>picked.includes(a)), answerLabels:ans, picked };
+  }
+  const r = await fetch('/api/shared/sets/' + setId + '/grade', { method:'POST',
+    headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ answers:{ [x.id]: picked } }) });
+  const d = await r.json();
+  for (const ex of d.explanations || []) explByQid.set(ex.questionId, ex);
+  return (d.results || []).find((v:any) => v.questionId === x.id);
+}
+
+async function answer(viewOnly:boolean) {
+  const picked = viewOnly ? [] : selected();
+  const btn = host.querySelector<HTMLButtonElement>(viewOnly ? '[data-act="reveal"]' : '[data-act="answer"]');
+  if (btn) { btn.disabled = true; btn.textContent = '判定中…'; }
+  const r = await gradeOne(picked);
+  if (!r) { show(index); return; }
+  if (viewOnly) revealed.add(q().id); else { answers.set(q().id, picked); revealed.delete(q().id); }
+  results.set(q().id, r);
+  recordHistory();
+  show(index);
+  host.querySelector('[data-result]')?.scrollIntoView({ block:'nearest', behavior:'smooth' });
+}
+
+function recordHistory() {
+  const done = [...answers.keys()].length;
+  const ok = [...answers.keys()].filter((id) => results.get(id)?.correct).length;
+  localStorage.setItem('history:shared:' + setId,
+    JSON.stringify({ at:Date.now(), ok, total:questions.length, answered:done }));
+}
+
+function summary() {
+  showingSummary = true;
+  const graded = questions.filter((x:any) => answers.has(x.id));
+  const ok = graded.filter((x:any) => results.get(x.id)?.correct).length;
+  const acc = graded.length ? Math.round((ok / graded.length) * 100) : 0;
+  const pct = questions.length ? Math.round((graded.length / questions.length) * 100) : 0;
+  host.innerHTML = `${topBar()}<div class="pr-body">
+<section class="summary" data-summary>
+<div class="sum-head"><div><h1 class="h1">結果</h1>
+<p class="score"><span class="score-main">${esc(manifest.title)}</span><span class="score-n">${ok} / ${questions.length} 問正解</span></p>
+<p class="score-acc">解答 ${graded.length}問・正答率 <strong>${acc}%</strong></p></div>
+<span class="kuma-stand"><img class="kuma" src="${exprSrc('normal' as any)}" alt="薪KUMA" width="128" height="128" onerror="this.onerror=null;this.src='/brand/kuma-256.png?v=glass-b2'"></span>
+<div class="progress" aria-hidden="true"><span style="width:${pct}%"></span></div></div>
+${manifest.description?`<p class="meta">${esc(manifest.description)}</p>`:''}
+<ul class="sum-list">${questions.map((x:any,i:number)=>{
+  const done = answers.has(x.id), good = results.get(x.id)?.correct;
+  const cls = !done ? 'st-none' : good ? 'st-ok' : 'st-ng';
+  const word = !done ? '－ 未解答' : good ? '○ 正解' : '× 不正解';
+  return `<li><a href="#" class="sum-row ${cls}" data-summary-q="${i}"><span class="sum-mark">${word}</span><span class="sum-label">問${i+1}</span></a></li>`;}).join('')}</ul>
+<div class="sum-actions" style="margin-top:var(--s4)">
+<button type="button" class="btn btn-primary btn-cta" data-act="restart">もう一度解く</button>
+<a class="btn btn-ghost" href="/shared/">共有問題ライブラリへ</a>
+${setId.startsWith('local-')?'':'<button type="button" class="btn btn-ghost" data-act="report">通報する</button>'}
+</div></section></div>
+<footer class="pr-foot" data-glass="capsule"><div class="pr-foot-in"><span class="btn-nav" aria-hidden="true"></span><div class="pr-foot-c"><a class="btn btn-primary btn-cta" href="/shared/">共有問題ライブラリへ</a></div><span class="btn-nav" aria-hidden="true"></span></div></footer>`;
+  wireShareCopy(host);
+  window.scrollTo({ top: 0 });
+}
+
+host.addEventListener('change', onChange);
+host.addEventListener('click', async (e) => {
+  const t = e.target as HTMLElement;
+  const sr = t.closest<HTMLElement>('[data-summary-q]');
+  if (sr) { e.preventDefault(); show(Number(sr.dataset.summaryQ)); return; }
+  const act = t.closest<HTMLElement>('[data-act]')?.dataset.act;
+  if (!act) return;
+  if (act === 'answer') await answer(false);
+  else if (act === 'reveal') await answer(true);
+  else if (act === 'retry') { answers.delete(q().id); results.delete(q().id); revealed.delete(q().id); show(index); }
+  else if (act === 'next' || act === 'pnav-next') show(index + 1);
+  else if (act === 'pnav-prev') show(index - 1);
+  else if (act === 'finish') summary();
+  else if (act === 'restart') { answers.clear(); results.clear(); revealed.clear(); show(0); }
+  else if (act === 'bookmark') {
+    const id = q().id;
+    bookmarks.has(id) ? bookmarks.delete(id) : bookmarks.add(id);
+    localStorage.setItem(bmKey, JSON.stringify([...bookmarks]));
+    const b = host.querySelector<HTMLButtonElement>('[data-act="bookmark"]');
+    if (b) b.setAttribute('aria-pressed', String(bookmarks.has(id)));
+  }
+  else if (act === 'report') {
+    const reason = prompt('理由: copyright / inaccurate / spam / other', 'other');
+    if (!reason) return;
+    await fetch('/api/shared/sets/' + setId + '/report', { method:'POST',
+      headers:{ 'Content-Type':'application/json' }, body: JSON.stringify({ reason }) });
+    const b = host.querySelector<HTMLButtonElement>('[data-act="report"]');
+    if (b) { b.textContent = '通報しました'; b.disabled = true; }
+  }
+});
+
+async function load() {
+  try {
+    if (setId.startsWith('local-')) {
+      const s:any = await localGet(setId);
+      if (!s) { host.querySelector('.pr-body')!.innerHTML = '<p class="meta">端末内セットが見つかりません。</p>'; return; }
+      localBundle = s.bundle; manifest = s.bundle.manifest;
+      questions = s.bundle.questions; explanations = s.bundle.explanations || [];
+    } else {
+      const r = await fetch('/api/shared/sets/' + setId);
+      const d = await r.json();
+      if (!r.ok) { host.querySelector('.pr-body')!.innerHTML = '<p class="meta">' + esc(d.error || 'not found') + '</p>'; return; }
+      manifest = d.manifest; questions = d.questions;
+    }
+    if (!questions.length) { host.querySelector('.pr-body')!.innerHTML = '<p class="meta">問題がありません。</p>'; return; }
+    show(0);
+  } catch (err:any) {
+    host.querySelector('.pr-body')!.innerHTML = '<p class="meta">読み込みに失敗しました。</p>';
+  }
+}
+load();
+</script>
+</Base>

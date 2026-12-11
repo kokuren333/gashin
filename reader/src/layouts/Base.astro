@@ -79,13 +79,14 @@ const navItems = qual ? [
   <div class="wrap">
     <a class="brand-lockup" href="/" aria-label="臥薪嘗胆 トップへ"><img class="brand-mark" src={BRAND_ICON.mark} alt="" width="40" height="40"><span class="brand-text"><span class="brand-name">臥薪嘗胆</span><span class="brand-sub">GASHIN SHOTAN</span></span></a>
     {isPortal && <a class="header-link" href="/about/">このサイトについて</a>}
+    {envOf(Astro)?.ENABLE_SHARED_SETS === 'true' && <a class="header-link" href="/shared/">共有問題</a>}
     {qual && (
       <nav class="pc-nav" aria-label="メイン">
         {navItems.map((n) => <a href={n.href} aria-current={nav === n.k ? 'page' : undefined}>{n.label}{n.k === 'review' && <span class="nav-badge" data-nav-badge hidden></span>}</a>)}
       </nav>
     )}
     {!isPortal && <details class="qual-switch">
-      <summary aria-label={qual ? `資格を切り替える（現在: ${qual.displayName}）` : '資格を選ぶ'}>{qual ? <Fragment>{qual.displayName}<span class="qs-hint">切替</span></Fragment> : <Fragment>資格を選ぶ<span class="qs-hint">一覧</span></Fragment>}</summary>
+      <summary aria-label={qual ? `資格一覧を開く（現在: ${qual.displayName}）` : '資格一覧を開く'}>{qual ? qual.displayName : '資格一覧'}<span class="qs-chev" aria-hidden="true">▾</span></summary>
       <ul>{quals.map((q) => <li><a href={`/${q.id}/`} aria-current={qual?.id === q.id ? "true" : undefined}>{q.displayName}</a></li>)}</ul>
     </details>}
   </div>

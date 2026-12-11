@@ -86,9 +86,20 @@ main > .wrap > .h1:first-child, main > .wrap > .breadcrumb:first-child { margin-
 .qual-switch li a { display: flex; align-items: center; min-height: 48px; padding: 0 var(--s3); border-radius: var(--r-sm); text-decoration: none; color: var(--ink); font-weight: 600; }
 .qual-switch li a:hover { background: rgba(var(--ink-rgb), .05); }
 .qual-switch li a[aria-current] { color: var(--accent-ink); background: var(--surface); box-shadow: 0 0 0 1px var(--hairline); }
-.qs-hint { font-size: 13px; font-weight: 600; margin-left: 8px; padding: 2px 9px; border-radius: var(--r-pill); background: var(--surface-2); color: var(--ink-sub); box-shadow: 0 0 0 1px var(--hairline); }
+.qs-chev { margin-left: 6px; font-size: 12px; color: var(--ink-sub); }
 .pc-nav { display: none; }
 .header-link { margin-left: auto; font-size: 14px; font-weight: 600; color: var(--ink); text-decoration: none; min-height: 40px; display: inline-flex; align-items: center; padding: 0 14px; white-space: nowrap; border-radius: var(--r-pill); background: var(--surface); box-shadow: 0 0 0 1px var(--hairline-strong); }
+/* header responsive: brand + shared link + qual switch must fit one row on phones */
+@media (max-width: 640px) {
+  .site-header .wrap { gap: 8px; flex-wrap: wrap; padding-top: 6px; padding-bottom: 6px; min-height: 52px; }
+  .brand-lockup { gap: 6px; min-height: 40px; }
+  .brand-mark { width: 32px; height: 32px; }
+  .brand-name { font-size: 16px; }
+  .brand-sub { display: none; }
+  .header-link { padding: 0 10px; font-size: 13px; min-height: 36px; }
+  .header-link ~ .qual-switch { margin-left: 0; }
+  .qual-switch summary { padding: 0 10px; font-size: 13px; min-height: 36px; }
+}
 /* bottom nav: a floating glass capsule; current = an opaque white pill */
 .bottom-nav { position: fixed; left: 12px; right: 12px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 20; max-width: 520px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 6px; border-radius: var(--r-pill); box-shadow: var(--rim-float), var(--edge-float), var(--shadow-float); }
 .bottom-nav a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px; font-size: 13px; font-weight: 600; line-height: 1.2; color: var(--ink-sub); text-decoration: none; border-radius: var(--r-pill); transition: transform .34s var(--spring), background-color .2s ease, box-shadow .2s ease; -webkit-tap-highlight-color: transparent; }
