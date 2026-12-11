@@ -1,0 +1,25 @@
+{
+  "name": "gashin-reader",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "gen": "node scripts/gen-site-data.mjs",
+    "ogp": "node scripts/gen-ogp.mjs",
+    "build": "astro build",
+    "astro:build": "astro build",
+    "preview": "astro preview --port 4321 --host 127.0.0.1",
+    "verify": "node scripts/verify-e2e.mjs"
+  },
+  "dependencies": {
+    "@astrojs/cloudflare": "12.6.13",
+    "astro": "5.18.2",
+    "katex": "^0.16",
+    "sharp": "^0.34"
+  },
+  "devDependencies": {
+    "miniflare": "4.20260114.0",
+    "playwright": "^1",
+    "typescript": "^5"
+  }
+}

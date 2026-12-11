@@ -1,0 +1,93 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { registry, curriculum, publishedSessions, explanationIdSet, countExplained, type CurrNode } from '../../../lib/site';
+import { brandExpr } from '../../../lib/assets';
+import { envOf, notFound } from '../../../lib/page';
+import { sessionListLabelOf, sessionRangeLabelOf, sessionGroupLabelOf, curriculumLabelOf } from '../../../components/qual-labels';
+const env = envOf(Astro);
+const { qual } = Astro.params;
+// registry() applies the publication + rights gate (null -> 404)
+const reg = qual ? await registry(env, qual) : null;
+if (!reg) return notFound(Astro);
+const [cur, explained, pubSessions] = await Promise.all([
+  curriculum(env, qual!),
+  explanationIdSet(env, qual!),
+  publishedSessions(env, qual!),
+]);
+// area -> assigned question ids (assignments are 中項目-level in the data; the practice
+// entry aggregates them to 領域 -> 大項目, Neon revision 2026-12-10). Every node id is
+// mapped, not just 中項目, so a future assignment level change still aggregates.
+const nodeToArea = new Map<string, string>();
+const nodeToRoot = new Map<string, string>();
+if (cur) {
+  const walk = (n: CurrNode, area: string, root: string) => {
+    if (!nodeToArea.has(n.id)) { nodeToArea.set(n.id, area); nodeToRoot.set(n.id, root); }
+    for (const c of n.children || []) walk(c, area, root);
+  };
+  for (const r of cur.tree.roots) walk(r, r.areaId || '', r.id);
+}
+const byArea: Record<string, string[]> = {};
+const assignedRoots = new Set<string>();
+if (cur) for (const [qid, node] of Object.entries(cur.assignments)) {
+  const a = nodeToArea.get(node); if (a) (byArea[a] ||= []).push(qid);
+  const r = nodeToRoot.get(node); if (r) assignedRoots.add(r);
+}
+const areas = cur?.tree.areas || [];
+const assignedTotal = cur ? Object.keys(cur.assignments).length : 0;
+const explainedTotal = cur ? countExplained(Object.keys(cur.assignments), explained) : 0;
+const sessionsCovered = cur ? [...new Set(Object.keys(cur.assignments).map((id) => id.split('-')[1]))].sort((a, b) => Number(a) - Number(b)) : [];
+const sessNums = sessionsCovered.map(Number).filter((n) => Number.isFinite(n));
+const sessionLabel = sessNums.length > 2 && sessNums.every((n, i) => i === 0 || n === sessNums[i - 1] + 1)
+  ? sessionRangeLabelOf(reg, sessNums[0], sessNums[sessNums.length - 1])
+  : sessionListLabelOf(reg, sessionsCovered);
+// Partial wording only while the data really is partial: the config flag, or assignments
+// that do not yet reach every published session / every area.
+const coversAllAreas = areas.length > 0 && areas.every((a) => (byArea[a.id]?.length ?? 0) > 0);
+const coversAllSessions = pubSessions.length > 0 && pubSessions.every((s) => sessionsCovered.includes(String(s.session)));
+const isPartial = reg.curriculum?.partial === true || !coversAllAreas || !coversAllSessions;
+const rootNames = cur ? cur.tree.roots.filter((r) => assignedRoots.has(r.id)).map((r) => `${r.code ? `${r.code} ` : ''}${r.name}`) : [];
+const partialScope = rootNames.length <= 3 ? `${rootNames.join('、')}の領域` : `${rootNames.length}領域`;
+const explNote = explainedTotal ? `・うち解説 ${explainedTotal}問` : '';
+---
+<Base title={`分野別｜${reg.displayName}｜臥薪嘗胆`} qual={reg} nav="practice" wide>
+  <nav class="breadcrumb"><a href={`/${qual}/`}>{reg.displayName}</a> ＞ 分野別</nav>
+  <h1 class="h1">分野別に解く</h1>
+  {!cur ? (
+    <section class="section empty">
+      <img class="kuma kuma-empty" src={brandExpr('normal')} alt="薪KUMA" width="120" height="120">
+      <p>{reg.displayName}の分野分類はまだ用意されていません。</p>
+      <a class="btn btn-primary" href={`/${qual}/sessions/`}>{sessionGroupLabelOf(reg)}に解く</a>
+    </section>
+  ) : (
+    <div id="fields" data-qual={qual}>
+      <p class="notice measure">公式{curriculumLabelOf(reg)}（{cur.tree.versionLabel}）に基づき臥薪嘗胆が分類したものです（公式の分類ではありません）。<br>
+      {isPartial ? (
+        <>現在は<strong>一部のみ</strong>: {partialScope}、{sessionLabel}の問題が対象です（{assignedTotal}問{explNote}）。2つのモデルの分類が一致した問題だけを収録しています。</>
+      ) : (
+        <>{sessionLabel}の{assignedTotal}問を分類しています{explainedTotal ? `（うち解説 ${explainedTotal}問）` : ''}。</>
+      )}演習は領域→大項目の単位で出題されます。</p>
+      <section class="section">
+        <h2 class="h2">領域を選ぶ</h2>
+        <ul class="rows rows-grid">
+          {areas.map((a) => {
+            const ids = byArea[a.id] || [];
+            const expl = countExplained(ids, explained);
+            return (
+              <li>
+                <a class="row-main" href={`/${qual}/fields/${a.id}/`}>
+                  <span class="row-title">{a.code ? `${a.code} ` : ''}{a.name}</span>
+                  <span class="row-sub">{ids.length ? `${ids.length}問${expl ? `・解説 ${expl}問` : ''}` : '準備中'}</span>
+                </a>
+              </li>
+            );
+          })}
+        </ul>
+      </section>
+    </div>
+  )}
+</Base>
+<style>
+  /* counts stay on one line at 390px; the area name wraps instead */
+  .row-title { min-width: 0; }
+  .row-sub { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+</style>

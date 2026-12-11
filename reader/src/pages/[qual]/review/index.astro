@@ -1,0 +1,96 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { registry } from '../../../lib/site';
+import { envOf, notFound } from '../../../lib/page';
+import { sessionGroupLabelOf } from '../../../components/qual-labels';
+const { qual } = Astro.params;
+// registry() applies the publication + rights gate (null -> 404)
+const reg = qual ? await registry(envOf(Astro), qual) : null;
+if (!reg) return notFound(Astro);
+---
+<Base title={`復習｜${reg.displayName}｜臥薪嘗胆`} qual={reg} nav="review" noindex wide>
+  <nav class="breadcrumb"><a href={`/${qual}/`}>{reg.displayName}</a> ＞ 復習</nav>
+  <h1 class="h1">復習</h1>
+  <div id="review" data-qual={qual} data-group-label={sessionGroupLabelOf(reg)}>
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" data-tab="wrong" aria-selected="true">誤答</button>
+      <button class="tab" role="tab" data-tab="todo" aria-selected="false">未演習</button>
+      <button class="tab" role="tab" data-tab="bookmark" aria-selected="false">ブックマーク</button>
+    </div>
+    <p data-start-wrap hidden><button type="button" class="btn btn-primary btn-cta btn-block" data-start-list>この一覧で演習開始</button></p>
+    <p class="meta" data-count></p>
+    <div data-list><p class="meta">読み込み中…（この画面の表示にはJavaScriptが必要です）</p></div>
+    <p data-more-wrap hidden><button type="button" class="btn btn-ghost" data-more>さらに表示</button></p>
+  </div>
+</Base>
+<script>
+  import { getAll, type HistRecord } from '../../../client/db';
+  import { loadIndex, openReview, newRun, launch, byOfficialOrder, type IndexQ } from '../../../client/run';
+  import { questionPath, questionCodePrefixed } from '../../../lib/ids';
+  import { esc } from '../../../lib/render';
+  const root = document.getElementById('review')!;
+  const qual = root.dataset.qual!;
+  // per-qualification 「年度別」 wording, rendered server-side from config (qual-labels)
+  const groupLabel = root.dataset.groupLabel || '';
+  const PAGE = 100;
+  let tab = (location.hash.replace('#', '') || 'wrong') as 'wrong' | 'todo' | 'bookmark';
+  if (!['wrong', 'todo', 'bookmark'].includes(tab)) tab = 'wrong';
+  let shown = PAGE;
+  let recs: Record<string, HistRecord> = {};
+  let idx: IndexQ[] = [];
+  let list: IndexQ[] = [];
+  // monochrome bookmark glyph (v4: no colour emoji; inherits the mark's ink via currentColor)
+  const BOOKMARK = ' <svg viewBox="0 0 12 14" width="11" height="13" fill="currentColor" aria-hidden="true"><path d="M1 0h10a1 1 0 0 1 1 1v13l-6-3.6L0 14V1a1 1 0 0 1 1-1z"/></svg><span class="sr-only">ブックマーク済み</span>';
+  const fmtDate = (s?: string) => (s ? s.slice(0, 10).replace(/-/g, '.') : '');
+  function mark(r?: HistRecord) {
+    if (!r || !r.lastResult) return ['m-none', '－ 未演習'];
+    if (r.lastResult === 'incorrect') return ['m-ng', '× 誤答'];
+    if (r.lastResult === 'excluded') return ['m-none', '－ 対象外'];
+    return ['m-ok', '○ 正解'];
+  }
+  function compute() {
+    if (tab === 'wrong') list = idx.filter((q) => recs[q.id]?.lastResult === 'incorrect');
+    else if (tab === 'todo') list = idx.filter((q) => !recs[q.id] || !recs[q.id].lastResult);
+    else list = idx.filter((q) => recs[q.id]?.bookmarked);
+  }
+  function render() {
+    root.querySelectorAll<HTMLElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+    compute();
+    root.querySelector('[data-count]')!.textContent = `${list.length}問`;
+    // hide the wrapper, not just the button, so an empty list leaves no blank paragraph gap
+    root.querySelector<HTMLElement>('[data-start-wrap]')!.hidden = list.length === 0;
+    const box = root.querySelector<HTMLElement>('[data-list]')!;
+    if (!list.length) {
+      const msg = tab === 'wrong' ? '間違えた問題はありません。' : tab === 'todo' ? '未演習の問題はありません。' : 'ブックマークした問題はありません。';
+      // v4 §4: empty states get normal/sleepy KUMA only — sleepy when nothing has been saved yet
+      const expr = tab === 'bookmark' ? 'sleepy' : 'normal';
+      box.innerHTML = `<div class="empty"><img class="kuma kuma-empty" src="/brand/expressions-${document.documentElement.dataset.theme === 'calm' ? 'v3' : 'glass'}/${expr}.webp?v=glass-expr1" onerror="this.onerror=null;this.src='/brand/kuma-256.png?v=glass-b2'" alt="薪KUMA" width="136" height="136"><p>${msg}</p><a class="btn btn-primary" href="/${qual}/sessions/">${esc(groupLabel)}に解く</a></div>`;
+      root.querySelector<HTMLElement>('[data-more-wrap]')!.hidden = true;
+      return;
+    }
+    box.innerHTML = `<ul class="rows rows-grid">${list.slice(0, shown).map((q) => {
+      const r = recs[q.id];
+      const [cls, word] = mark(r);
+      return `<li><a class="rv-row" href="${questionPath(q.id)}" data-qid="${q.id}" data-has="${r && r.lastResult ? 1 : 0}"><span class="rv-mark ${cls}">${word}${r?.bookmarked ? BOOKMARK : ''}</span><span><strong>${questionCodePrefixed(q.id)}</strong>${q.e ? '<span class="badge badge-expl">解説</span>' : ''} <span class="meta">${esc(fmtDate(r?.updatedAt))}</span></span><span class="rv-ex">${esc(q.x)}</span></a></li>`;
+    }).join('')}</ul>`;
+    root.querySelector<HTMLElement>('[data-more-wrap]')!.hidden = list.length <= shown;
+  }
+  root.addEventListener('click', (e) => {
+    const t = e.target as HTMLElement;
+    const tb = t.closest<HTMLElement>('[data-tab]');
+    if (tb) { tab = tb.dataset.tab as typeof tab; shown = PAGE; history.replaceState(null, '', '#' + tab); render(); return; }
+    if (t.closest('[data-more]')) { shown += PAGE; render(); return; }
+    if (t.closest('[data-start-list]')) {
+      const title = tab === 'wrong' ? '誤答の復習' : tab === 'todo' ? '未演習の問題' : 'ブックマーク';
+      launch(newRun({ qual, kind: 'review', mode: 'immediate', title, qids: list.map((q) => q.id).sort(byOfficialOrder), returnPath: location.pathname }));
+      return;
+    }
+    const row = t.closest<HTMLAnchorElement>('a.rv-row');
+    if (row && row.dataset.has === '1') { e.preventDefault(); openReview(row.dataset.qid!); }
+  });
+  (async () => {
+    try { recs = await getAll(qual); } catch { recs = {}; }
+    idx = (await loadIndex(qual)).questions;
+    render();
+  })();
+</script>

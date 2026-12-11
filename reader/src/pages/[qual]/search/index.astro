@@ -1,0 +1,41 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { registry } from '../../../lib/site';
+import { envOf, notFound } from '../../../lib/page';
+import { codeExample } from '../../../lib/ids';
+import { sessionUnitOf, sessionGroupLabelOf, bookletLabelOf } from '../../../components/qual-labels';
+const { qual } = Astro.params;
+// registry() applies the publication + rights gate (null -> 404)
+const reg = qual ? await registry(envOf(Astro), qual) : null;
+if (!reg) return notFound(Astro);
+const ex = codeExample(qual!);
+const unit = sessionUnitOf(reg), byGroup = sessionGroupLabelOf(reg);
+---
+<Base title={`問題番号で探す｜${reg.displayName}｜臥薪嘗胆`} qual={reg} nav="search" wide description={`${reg.displayName}の問題を番号（例: ${ex.code}）で直接開けます。`}>
+  <h1 class="h1">問題番号で探す</h1>
+  <p class="meta">問題番号を入力すると、その問題を直接開きます。</p>
+  <form class="code-search" data-code-search data-qual={qual} role="search" action="#" autocomplete="off">
+    <label for="cs-input">問題番号</label>
+    <div class="cs-row"><input id="cs-input" type="search" inputmode="text" enterkeyhint="search" data-cs-input autofocus placeholder={`例: ${ex.code}`} aria-describedby="cs-msg"><button type="submit" class="btn btn-primary">探す</button></div>
+    <p id="cs-msg" class="cs-msg" data-cs-msg role="status" hidden></p>
+    <ul class="cs-cands" data-cs-cands hidden></ul>
+    <noscript><p class="meta">番号検索にはJavaScriptが必要です。下の「{byGroup}の一覧」から探せます。</p></noscript>
+  </form>
+  <section class="section">
+    <h2 class="h2">番号の読み方</h2>
+    <p class="measure">{ex.explain}</p>
+    <p class="measure">{unit}を省いて「{ex.code.replace(/^\d+/, '')}」のように入力すると、該当する{unit}の候補を一覧で示します。</p>
+    <p class="meta">全角・半角どちらでも入力できます。資格をまたいだ検索は<a href="/">トップページ</a>の検索から行えます。</p>
+  </section>
+  <section class="section">
+    <h2 class="h2">一覧から探す</h2>
+    <ul class="rows rows-grid">
+      <li><a class="row-main" href={`/${qual}/sessions/`}><span class="row-title">{byGroup}の一覧</span><span class="row-sub">{unit}・{bookletLabelOf(reg)}ごとに開く</span></a></li>
+      <li><a class="row-main" href={`/${qual}/review/`}><span class="row-title">復習リスト</span><span class="row-sub">誤答・未演習・ブックマーク</span></a></li>
+    </ul>
+  </section>
+</Base>
+<script>
+  import { initCodeSearch } from '../../../client/codesearch';
+  initCodeSearch();
+</script>

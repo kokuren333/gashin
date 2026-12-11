@@ -1,0 +1,98 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import { registry, curriculum, explanationIdSet, countExplained, type CurrNode } from '../../../../lib/site';
+import { brandExpr } from '../../../../lib/assets';
+import { envOf, notFound } from '../../../../lib/page';
+import { questionPath } from '../../../../lib/ids';
+import { sessionGroupLabelOf } from '../../../../components/qual-labels';
+const env = envOf(Astro);
+const { qual, area } = Astro.params;
+// registry() applies the publication + rights gate (null -> 404)
+const reg = qual ? await registry(env, qual) : null;
+if (!reg) return notFound(Astro);
+const [cur, explained] = await Promise.all([curriculum(env, qual!), explanationIdSet(env, qual!)]);
+const areaInfo = cur?.tree.areas?.find((a) => a.id === area);
+// unknown area (or no curriculum) -> 404, as the static build had no such route
+if (!cur || !areaInfo) return notFound(Astro);
+const roots = cur.tree.roots.filter((r) => r.areaId === area);
+// major -> question ids, aggregated from the 中項目-level assignments in the data.
+// Every descendant node id maps to its 大項目, so a future assignment level change
+// still aggregates; assignments are walked once.
+const byMajor = new Map<string, string[]>();
+const nodeToMajor = new Map<string, string>();
+const collect = (n: CurrNode, maj: string) => { if (!nodeToMajor.has(n.id)) nodeToMajor.set(n.id, maj); for (const c of n.children || []) collect(c, maj); };
+for (const r of roots) for (const maj of r.children || []) { byMajor.set(maj.id, []); collect(maj, maj.id); }
+for (const [qid, node] of Object.entries(cur.assignments)) {
+  const maj = nodeToMajor.get(node); if (maj) byMajor.get(maj)!.push(qid);
+}
+for (const ids of byMajor.values()) ids.sort();
+const total = [...byMajor.values()].reduce((t, v) => t + v.length, 0);
+const explainedTotal = [...byMajor.values()].reduce((t, ids) => t + countExplained(ids, explained), 0);
+---
+<Base title={`分野別 ${areaInfo.name}｜${reg.displayName}｜臥薪嘗胆`} qual={reg} nav="practice">
+  <nav class="breadcrumb"><a href={`/${qual}/`}>{reg.displayName}</a> ＞ <a href={`/${qual}/fields/`}>分野別</a> ＞ {areaInfo.name}</nav>
+  <h1 class="h1">{areaInfo.code ? `${areaInfo.code} ` : ''}{areaInfo.name}</h1>
+  {roots.length === 0 || total === 0 ? (
+    <section class="section empty">
+      <img class="kuma kuma-empty" src={brandExpr('normal')} alt="薪KUMA" width="120" height="120">
+      <p>この領域の問題分類はまだ用意されていません。</p>
+      <a class="btn btn-primary" href={`/${qual}/sessions/`}>{sessionGroupLabelOf(reg)}に解く</a>
+    </section>
+  ) : (
+    <div id="fields" data-qual={qual} data-limit-scope>
+      <p class="notice">大項目の単位で出題されます（全{total}問{explainedTotal ? `・うち解説 ${explainedTotal}問` : ''}）。</p>
+      <div class="mode-bar">
+        <span class="meta">出題数</span>
+        <span class="seg" role="radiogroup" aria-label="出題数">
+          <label><input type="radio" name="limit" value="10">10問</label>
+          <label><input type="radio" name="limit" value="20">20問</label>
+          <label><input type="radio" name="limit" value="0" checked>全部</label>
+        </span>
+      </div>
+      {roots.map((ch) => (
+        <section class="section">
+          {roots.length > 1 && <h2 class="h2">{ch.code ? `${ch.code} ` : ''}{ch.name}</h2>}
+          <ul class="rows">
+            {(ch.children || []).map((maj) => {
+              const ids = byMajor.get(maj.id) || [];
+              const expl = countExplained(ids, explained);
+              return (
+                <li data-node={maj.id} data-ids={ids.join(',')}>
+                  {ids.length ? (
+                    <a class="row-main" href={questionPath(ids[0])} data-start={JSON.stringify({ qual, kind: 'field', title: `${roots.length > 1 ? ch.name : areaInfo.name}・${maj.name}`, qids: ids })}>
+                      <span class="row-title">{maj.code}. {maj.name}</span><span class="row-sub">{ids.length}問{expl ? `・解説 ${expl}問` : ''} <span data-prog></span></span>
+                    </a>
+                  ) : (
+                    <div class="row-main"><span class="row-title row-dim">{maj.code}. {maj.name}</span><span class="row-sub">0問</span></div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
+    </div>
+  )}
+</Base>
+<script>
+  import { wireStarts } from '../../../../client/start';
+  import { getAll } from '../../../../client/db';
+  wireStarts();
+  const root = document.getElementById('fields');
+  if (root) (async () => {
+    let recs: Awaited<ReturnType<typeof getAll>> = {};
+    try { recs = await getAll(root.dataset.qual!); } catch { return; }
+    root.querySelectorAll<HTMLElement>('li[data-ids]').forEach((li) => {
+      const ids = (li.dataset.ids || '').split(',').filter(Boolean);
+      if (!ids.length) return;
+      const solved = ids.filter((id) => recs[id]?.lastResult && recs[id].lastResult !== 'excluded').length;
+      if (solved) li.querySelector('[data-prog]')!.textContent = `・解いた ${solved}`;
+    });
+  })();
+</script>
+
+<style>
+  /* counts stay on one line at 390px; the 大項目 name wraps instead */
+  .row-title { min-width: 0; }
+  .row-sub { flex: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+</style>

@@ -1,0 +1,112 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { registry, sessionBlocks, missingSessions } from '../../../lib/site';
+import { envOf, notFound } from '../../../lib/page';
+import { ICON } from '../../../lib/icons';
+import { SUMMARY_KEY } from '../../../lib/summary';
+import {
+  sessionLabelOf, sessionPartsOf, sessionListLabelOf, sessionUnitOf, sessionGroupLabelOf, blockLabelOf, blockTitleOf,
+  blockKindOf, blockOrderOf, curriculumLabelOf,
+} from '../../../components/qual-labels';
+const env = envOf(Astro);
+const { qual } = Astro.params;
+// registry() applies the publication + rights gate (null -> 404)
+const reg = qual ? await registry(env, qual) : null;
+if (!reg) return notFound(Astro);
+const hasCurr = !!reg.curriculum;
+// per-qualification wording (config naming/structure/papers; defaults = current copy)
+const unit = sessionUnitOf(reg), byGroup = sessionGroupLabelOf(reg), sessParts = sessionPartsOf(reg);
+const [sb, missing] = await Promise.all([sessionBlocks(env, qual!), missingSessions(env, qual!)]);
+// per session: question count + first question of each block (D1 index; no bundle reads)
+const rows = sb.map((s) => {
+  const blocks: Record<string, string> = {};
+  for (const b of s.blocks) blocks[b.block] = `/${qual}/q/${s.session}-${b.block}-${String(b.first).padStart(3, '0')}/`;
+  // block order: papers[] order when config provides it, else official (first question) order
+  const order = blockOrderOf(reg, Object.keys(blocks));
+  return { session: s.session, label: sessionLabelOf(reg, s.session), count: s.count, blocks, order, first: Object.values(blocks)[0] };
+});
+const blockKind = blockKindOf(reg, [...new Set(rows.flatMap((r) => r.order))]);
+---
+<Base title={`${byGroup}・模試｜${reg.displayName}｜臥薪嘗胆`} qual={reg} nav="practice" wide>
+  <nav class="breadcrumb"><a href={`/${qual}/`}>{reg.displayName}</a> ＞ {byGroup}・模試</nav>
+  <h1 class="h1">{byGroup}・模試</h1>
+  <div class="mode-bar" data-mode-scope>
+    <span class="meta">演習形式</span>
+    <span class="seg" role="radiogroup" aria-label="演習形式">
+      <label><input type="radio" name="mode" value="immediate" checked>1問ずつ判定</label>
+      <label><input type="radio" name="mode" value="mock">模試（最後にまとめて採点）</label>
+    </span>
+  </div>
+  {missing.length > 0 && <p class="meta measure">{sessionListLabelOf(reg, missing)}は照合中のため準備中です。照合が済んだ{unit}から順次公開します。</p>}
+  <p class="meta measure">問題は本番の順に出題します。「1問ずつ判定」は解答のたびに正誤を表示します。「模試」では途中で正誤を表示せず、経過時間を表示し、「採点する」で一括採点します。</p>
+  <ul class="rows rows-grid" id="sess" data-qual={qual}>
+    {rows.map((r) => (
+      <li id={`s${r.session}`} data-session={r.session} data-count={r.count}>
+        <div class="row-main">
+          <a class="row-title" href={r.first} data-start={JSON.stringify({ qual, kind: 'session', session: r.session, title: `${r.label} 全問` })}>{sessParts ? <Fragment>{sessParts.prefix}<span class="sess-no">{r.session}</span>{sessParts.suffix}</Fragment> : r.label}</a>
+          <span class="row-sub">{r.count}問</span>
+        </div>
+        <div class="prog-line" data-hist-num><span class="mini-bar progress"><span data-bar style="width:0%"></span></span><span data-prog>未演習</span></div>
+        <div class="row-actions">
+          <a class="btn btn-primary btn-sm" href={r.first} data-start={JSON.stringify({ qual, kind: 'session', session: r.session, title: `${r.label} 全問` })}>この{unit}を解く</a>
+        </div>
+        {/* v4: label on its own line so the 6 block keys fit one row at 390px (was: inline label → "F" orphaned) */}
+        <p class="meta" id={`blk-${r.session}`}>{blockKind}ごとに解く</p>
+        <div class="row-actions blk-links" role="group" aria-labelledby={`blk-${r.session}`}>
+          {r.order.map((b) => (
+            <a href={r.blocks[b]} data-start={JSON.stringify({ qual, kind: 'block', session: r.session, block: b, title: `${r.label} ${blockTitleOf(reg, b)}` })}>{blockLabelOf(reg, b)}</a>
+          ))}
+        </div>
+      </li>
+    ))}
+  </ul>
+  {/* FLASH fix: per-session progress from the localStorage mirror before first paint */}
+  <script is:inline define:vars={{ gsSumKey: SUMMARY_KEY(qual!) }}>
+    (function () {
+      // safety net if the module script never runs: show the static 未演習 copy
+      setTimeout(function () { document.documentElement.dataset.hist = 'ready'; }, 5000);
+      var sum = null;
+      try { sum = JSON.parse(localStorage.getItem(gsSumKey) || 'null'); } catch (e) { /* */ }
+      if (!sum || sum.v !== 1 || !sum.by) return;
+      document.querySelectorAll('#sess li[data-session]').forEach(function (li) {
+        var v = sum.by[li.dataset.session];
+        if (!v || !v[0]) return;
+        var count = Number(li.dataset.count);
+        li.querySelector('[data-bar]').style.width = Math.round((v[0] / count) * 100) + '%';
+        li.querySelector('[data-prog]').textContent = '解いた ' + v[0] + '/' + count + '問・正答率 ' + (v[1] + v[2] ? Math.round((v[1] / (v[1] + v[2])) * 100) : 0) + '%';
+      });
+      document.documentElement.dataset.hist = 'ready';
+    })();
+  </script>
+  <section class="section">
+    <h2 class="h2">ほかの解き方</h2>
+    <div class="tiles tiles-grid">
+      <a class="tile row-main" href={rows[0]?.first ?? `/${qual}/sessions/`} data-start={JSON.stringify({ qual, kind: 'random', title: 'ランダム10問', count: 10 })}><span class="tile-ic" aria-hidden="true" set:html={ICON.shuffle}></span><span class="tile-body"><span class="row-title">ランダム10問</span><span class="row-sub">すぐ始まります</span></span><span class="tile-num"><b>10</b>問</span><span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span></a>
+      <a class="tile row-main" href={`/${qual}/fields/`}><span class="tile-ic" aria-hidden="true" set:html={ICON.grid}></span><span class="tile-body"><span class="row-title">分野別に解く</span><span class="row-sub">{hasCurr ? `${curriculumLabelOf(reg)}から（一部の分野のみ）` : '分類は準備中'}</span></span><span class="tile-num"></span><span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span></a>
+    </div>
+  </section>
+</Base>
+<script>
+  import { wireStarts } from '../../../client/start';
+  import { getAll, writeSummary, markHistReady } from '../../../client/db';
+  wireStarts();
+  if (new URLSearchParams(location.search).get('mode') === 'mock') {
+    const r = document.querySelector<HTMLInputElement>('input[name="mode"][value="mock"]');
+    if (r) r.checked = true;
+  }
+  const root = document.getElementById('sess')!;
+  (async () => {
+    const qual = root.dataset.qual!;
+    let recs: Awaited<ReturnType<typeof getAll>> = {};
+    try { recs = await getAll(qual); } catch { markHistReady(); return; }
+    const by = writeSummary(qual, recs).by;
+    root.querySelectorAll<HTMLElement>('li[data-session]').forEach((li) => {
+      const v = by[li.dataset.session!];
+      const count = Number(li.dataset.count);
+      const solved = v ? v[0] : 0;
+      li.querySelector<HTMLElement>('[data-bar]')!.style.width = Math.round((solved / count) * 100) + '%';
+      li.querySelector('[data-prog]')!.textContent = !solved ? '未演習' : `解いた ${solved}/${count}問・正答率 ${v[1] + v[2] ? Math.round((v[1] / (v[1] + v[2])) * 100) : 0}%`;
+    });
+    markHistReady();
+  })();
+</script>

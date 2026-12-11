@@ -1,0 +1,470 @@
+/* GASHIN design tokens v4 「リキッドグラス／無機質」 — the single source of truth (design-language-v4 §2).
+   Shared by the Astro static shell and the Worker-rendered templates: do not fork these values
+   elsewhere, and never write colours inline in markup. Contrast notes are measured / computed
+   against the least favourable backdrop (see scripts/verify-design.mjs, DESIGN_V4_REPORT.md). */
+/* === theme base: glass light (V4.3 values land here) ===
+   Default rendering for every visitor, incl. no-JS and storage-blocked: glass theme, light scheme.
+   Coordinator: swap V4.3's light-glass values into THIS block only. The theme blocks further down
+   override tokens by attribute ([data-theme] / [data-scheme] on <html>) and never edit these. */
+:root {
+  /* ground: cold pale grey, with a faint light bias the glass can refract */
+  --bg: #EEF1F4;
+  /* V4.3: cold light pools the WebKit glass can saturate (no displacement there, so colour
+     variation under the glass is what makes it read as glass). Three fixed pools at the top of the
+     document + one repeating 1200px band of two pools (teal right, violet-grey left) so glass
+     still has something to bend over half-way down a long question page. Every pool fades to
+     its own transparent (no grey interpolation) and stays inside its tile (no seams).
+     Darkest stacked point (all pools at peak) = rgb(186,206,226): ink 10.0:1, ink-sub 5.05:1. */
+  --bg-light:
+    radial-gradient(1100px 620px at 8% -8%, rgba(255, 255, 255, .92), rgba(255, 255, 255, 0) 62%),
+    radial-gradient(900px 560px at 100% 12%, rgba(46, 124, 214, .10), rgba(46, 124, 214, 0) 66%),
+    radial-gradient(760px 520px at 30% 100%, rgba(122, 140, 170, .07), rgba(122, 140, 170, 0) 70%),
+    radial-gradient(560px 380px at 92% 30%, rgba(38, 150, 170, .075), rgba(38, 150, 170, 0) 70%),
+    radial-gradient(620px 400px at 4% 70%, rgba(98, 104, 190, .065), rgba(98, 104, 190, 0) 70%);
+  --bg-light-repeat: no-repeat, no-repeat, no-repeat, repeat-y, repeat-y;
+  --bg-light-size: auto, auto, auto, 100% 1200px, 100% 1200px;
+  /* opaque reading surfaces (question / options / explanation) */
+  --surface: #FFFFFF;
+  --surface-2: #F6F8FA;        /* quiet opaque face (rows, keys, cells) */
+  /* ink */
+  --ink: #1C2128;              /* 15.0:1 on --bg */
+  --ink-sub: #48505B;          /* 7.3:1 on --bg; 5.05:1 on the darkest stacked ground pool */
+  /* V4.3: secondary ink while sitting on FLOATING glass (.80). Over a pure-black figure with the
+     backdrop filter applied: 6.1:1 on the plain face; 5.0:1 even with the cool caustic (.16) AND the
+     inner shading ring (.08) both stacked at full strength under the text (never true in practice). */
+  --ink-sub-float: #3D444E;
+  --ink-faint: #6A727D;        /* large/decorative only (≥4.5:1 on white and --bg) */
+  /* glass — V4.2 「リキッドグラスのエッセンス」: lighting model translated to layered CSS
+     (top reflection, upper-left rim light, lower-right echo, inner shading ring, cool caustic,
+     tight + ambient float shadows). Contrast: GLASS_V42_REPORT.md §contrast. */
+  /* V4.3 (WebKit first): lower alpha + less blur + much more saturation/brightness. Heavy blur
+     averages the cold ground to one flat grey and the glass reads as white paper; at 14–18px the
+     pools and passing content keep their shape and colour, saturate() makes them glow through,
+     brightness() makes the body luminous instead of milky. Contrast: YOMI_GLASS_V43_REPORT.md. */
+  --glass: rgba(255, 255, 255, .42);          /* in-flow glass: sits on the ground only. Worst stacked pool, filtered: ink 12.9:1, ink-sub 6.5:1 (5.4:1 under caustic + ring) */
+  --glass-hover: rgba(255, 255, 255, .70);
+  --glass-strong: rgba(255, 255, 255, .80);   /* floating glass: content scrolls under it. Over pure black: ink 10.1:1, ink-sub-float 6.1:1 (worst stacked 8.3 / 5.0) */
+  --glass-filter: blur(14px) saturate(220%) brightness(1.04);
+  --glass-filter-float: blur(18px) saturate(210%) brightness(1.08);
+  /* Chromium only (client/glass.ts): url(#displacement) + these. Lower blur so the rim refraction reads. */
+  --glass-refract-blur: 10px;
+  --glass-refract-sat: 210%;
+  --glass-refract-bright: 1.08;
+  /* sheen = top reflection + a diagonal specular streak + a faint cool caustic pooling bottom-right.
+     All but the caustic are pure white (only raise contrast); the caustic is counted in the
+     worst-case numbers above. */
+  --sheen:
+    linear-gradient(180deg, rgba(255, 255, 255, .70) 0%, rgba(255, 255, 255, .20) 30%, rgba(255, 255, 255, 0) 50%),
+    linear-gradient(118deg, rgba(255, 255, 255, 0) 30%, rgba(255, 255, 255, .22) 41%, rgba(255, 255, 255, 0) 52%),
+    radial-gradient(70% 90% at 100% 100%, rgba(110, 170, 240, .12), rgba(110, 170, 240, 0) 65%);
+  --sheen-float:
+    linear-gradient(180deg, rgba(255, 255, 255, .86) 0%, rgba(255, 255, 255, .26) 30%, rgba(255, 255, 255, 0) 52%),
+    linear-gradient(118deg, rgba(255, 255, 255, 0) 28%, rgba(255, 255, 255, .30) 40%, rgba(255, 255, 255, 0) 52%),
+    radial-gradient(70% 140% at 0% 0%, rgba(255, 255, 255, .40), rgba(255, 255, 255, 0) 60%),
+    radial-gradient(60% 120% at 100% 100%, rgba(120, 175, 240, .16), rgba(120, 175, 240, 0) 62%);
+  /* pointer-leaning rim light: lives in global.css (floating rule), not here — a var(--mx) inside a
+     :root custom property would resolve at :root and ignore the per-element --mx / --my */
+  /* rim stack (inset, top layer first): top reflection · upper-left rim light · lower-right echo ·
+     gradient border · inner shading ring · cool bottom caustic */
+  /* V4.3 thick-edge stack: the edge is now a bevel, not a hairline — a 1.5px top reflection, a
+     brighter upper-left rim, a white bevel glow that gathers light along every edge, a darker
+     lower lip (the far side of the bevel), a bright lower-right echo inside it, and a cool
+     caustic pooling on the bottom edge. */
+  --rim:
+    inset 0 1.5px 0 rgba(255, 255, 255, 1),
+    inset 1.5px 1.5px 0 -.5px rgba(255, 255, 255, .80),
+    inset 0 0 0 1px rgba(255, 255, 255, .50),
+    inset 0 0 12px 0 rgba(255, 255, 255, .42),
+    inset -1px -1px 0 rgba(255, 255, 255, .55),
+    inset 0 -3px 4px -2px rgba(24, 36, 56, .07),
+    inset 0 0 8px 1px rgba(28, 33, 40, .03),
+    inset 0 -12px 16px -12px rgba(110, 168, 236, .50);
+  --rim-float:
+    inset 0 1.5px 0 #fff,
+    inset 2px 2px 0 -.5px rgba(255, 255, 255, .95),
+    inset 0 0 0 1px rgba(255, 255, 255, .66),
+    inset 0 0 16px 1px rgba(255, 255, 255, .55),
+    inset -1.5px -1.5px 0 -.5px rgba(255, 255, 255, .75),
+    inset 0 -4px 5px -3px rgba(24, 36, 56, .10),
+    inset 0 0 10px 1px rgba(28, 33, 40, .05),
+    inset 0 -16px 20px -16px rgba(110, 168, 236, .65);
+  --rim-low: rgba(28, 33, 40, .08);
+  --edge: 0 0 0 1px rgba(28, 33, 40, .08);
+  --edge-float: 0 0 0 1px rgba(28, 33, 40, .10);
+  /* dual shadow: a tight dark contact + a wide cool ambient (the glass "floats" over the ground) */
+  --shadow: 0 1px 1.5px rgba(24, 36, 56, .08), 0 4px 10px -4px rgba(24, 36, 56, .10), 0 16px 36px -12px rgba(30, 60, 110, .18);
+  --shadow-hover: 0 1px 2px rgba(24, 36, 56, .09), 0 6px 14px -6px rgba(24, 36, 56, .12), 0 22px 46px -14px rgba(30, 60, 110, .24);
+  --shadow-float: 0 1px 1.5px rgba(24, 36, 56, .14), 0 4px 10px -3px rgba(24, 36, 56, .12), 0 24px 56px -12px rgba(30, 60, 110, .32);
+  /* V4.3 disclosure (読み物 / 表をテキストで読む): a lit, cool, OPAQUE face (it sits on the opaque
+     explanation panel, so a backdrop filter would only blur white). Closed = raised, tappable;
+     open = settled with an accent rim; the reading text sits on --surface inside. */
+  --disc-face: linear-gradient(180deg, #F6F9FC 0%, #EDF2F8 100%);   /* ink 14.4:1, accent-ink 5.4:1 */
+  --disc-face-open: linear-gradient(180deg, #F2F6FB 0%, #E9F0F8 100%);
+  --disc-face-press: linear-gradient(180deg, #FFFFFF 0%, #F2F6FB 100%);
+  /* disclosure chevron (▾, white on --accent-ink 6.1:1); rotated 180° when open */
+  --chev-down: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' fill='none' stroke='%23fff' stroke-width='1.9' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  /* AI ADVICE: a distinct cool-violet lit face (not collapsible — no chevron, no state label) */
+  --advice-face: linear-gradient(160deg, #F5F5FB 0%, #ECEDF7 60%, #E9ECF7 100%);  /* ai-ink 7.1:1, ink 13.9:1 at the darkest stop */
+  /* press: subtle scale + highlight swell on a spring-like curve */
+  --press-scale: .98;
+  --spring: cubic-bezier(.34, 1.56, .64, 1);
+  --press-swell: radial-gradient(120% 140% at 50% 0%, rgba(255, 255, 255, .32), rgba(255, 255, 255, 0) 65%);
+  --hairline: rgba(28, 33, 40, .10);
+  --hairline-strong: rgba(28, 33, 40, .18);
+  /* accent: cold diamond blue — selection / progress / focus */
+  --accent: #2E7CD6;           /* fills, bars, focus rings */
+  --accent-ink: #1F62B4;       /* white text on it 6.1:1; as text on --bg 5.3:1 */
+  --accent-face: #E7F0FB;      /* selected option face (ink 13.6:1) */
+  --accent-line: rgba(46, 124, 214, .55);
+  /* flame: small areas only (milestone chip, badge, KUMA's fire) — never a large face or CTA */
+  --flame: #E86A2C;
+  --flame-ink: #B4440F;        /* white text 5.4:1; as text on --flame-face 5.0:1 */
+  --flame-face: #FDF1EA;
+  /* states — desaturated, cold-leaning; never colour-only (symbol + word + shape) */
+  --correct: #2C7556;
+  --correct-ink: #1E5B42;      /* on --correct-face 7.4:1 */
+  --correct-face: #E8F3EE;
+  --incorrect: #B0413E;
+  --incorrect-ink: #92302D;    /* on --incorrect-face 7.0:1 */
+  --incorrect-face: #F8EAEA;
+  --info-face: #EAF0F7;
+  --caution-face: #F7F3E6;
+  --caution: #7A6418;
+  --caution-ink: #5C4A10;
+  --ai-face: #F1F2F8;
+  --ai-ink: #4E4A6E;
+  --disabled-face: #E3E7EC;
+  --track: rgba(28, 33, 40, .09);
+  --mark-line: #8A939E;
+  /* shape */
+  --r-lg: 28px;
+  --r-md: 20px;
+  --r-sm: 12px;
+  --r-pill: 999px;
+  --radius: 16px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s6: 24px; --s8: 32px; --s12: 48px;
+  --font: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Noto Sans CJK JP", "Noto Sans JP", sans-serif;
+  --col: 720px;
+  --col-wide: 1120px;
+  --foot-h: 96px;              /* floating bottom nav (64) + offsets */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  /* 薪KUMA rendering. v3 art (maki-assets-v3, deadpan, flat ink) is cut out to true alpha, so the
+     bear stands directly on whatever surface it is on: no blend, no lift filter, no edge mask
+     (a mask or multiply would bring back the halo / medallion the v4 language removes). */
+  --kuma-blend: normal;
+  --kuma-filter: none;
+  --kuma-mask: none;
+  /* aliases (component code) */
+  --text: var(--ink);
+  --text-sub: var(--ink-sub);
+  --primary: var(--accent-ink);
+  --surface-blue: var(--info-face);
+  --select-face: var(--accent-face);
+  --caution-bg: var(--caution-face);
+  --rule: var(--hairline);
+  --rule-strong: var(--hairline-strong);
+}
+/* === end theme base: glass light === */
+
+/* === theme structure (themes track, 2026-12-10) ===========================================
+   Two orthogonal axes on <html>, set before first paint by the inline script in Base.astro:
+     data-theme  = glass (default) | calm
+     data-scheme = light (default) | dark          (resolved; the user preference may be "auto")
+   Every literal colour that sat on a themed surface in global.css is now one of the tokens in
+   the block right below. Their LIGHT values are byte-identical to the former literals, so the
+   glass-light rendering is unchanged. Theme blocks only override tokens; they add no layout. */
+:root {
+  color-scheme: light;
+  --theme-color: #EEF1F4;      /* <meta name="theme-color">; mirrored in Base.astro pre-paint map */
+  /* rgb triplets: rgba(var(--x-rgb), a) */
+  --ink-rgb: 28, 33, 40;       /* tints that follow the ink (hover wash) */
+  --shade-rgb: 28, 33, 40;     /* inner shading rings: always a darkening */
+  --shadow-rgb: 24, 36, 56;    /* drop shadows */
+  --accent-rgb: 46, 124, 214;
+  --ai-rgb: 78, 74, 110;
+  --flame-ink-rgb: 180, 68, 15;
+  /* text / marks on a filled accent or state face */
+  --on-accent: #fff;
+  /* filled faces that carry --on-accent text. In light they are the existing ink tokens; dark
+     schemes split them because --accent-ink etc. become light text colours there. */
+  --accent-fill: var(--accent-ink);
+  --accent-hover: #1B58A3;
+  --flame-fill: var(--flame-ink);
+  --correct-fill: var(--correct);
+  --incorrect-fill: var(--incorrect);
+  --btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, .22), 0 1px 2px rgba(20, 60, 120, .18), 0 6px 16px rgba(31, 98, 180, .20);
+  /* light-on-glass details */
+  --hi-edge: #fff;                              /* 1px top highlight on pressed / selected pills */
+  --bezel-ring: rgba(255, 255, 255, .55);  /* .qv lit bezel (V4.3) */
+  /* motion hooks: specular light direction/intensity for the Glass theme's light stack (the
+     motion layer reads/animates these; calm sets --spec-intensity: 0) */
+  --spec-x: 0; --spec-y: -1; --spec-intensity: 1;
+  --press-face: rgba(255, 255, 255, .7);       /* bottom-nav press */
+  --press-face-strong: rgba(255, 255, 255, .86);  /* tile / row press */
+  --press-face-soft: rgba(255, 255, 255, .6);  /* segmented-control press */
+  --pointer-glow: rgba(255, 255, 255, .62);    /* pointer-leaning rim light (floating glass) */
+  --pointer-glow-mid: rgba(255, 255, 255, .18);
+  /* result / state washes */
+  --res-ok-face: rgba(232, 243, 238, .86);
+  --res-ng-face: rgba(248, 234, 234, .86);
+  --res-view-face: rgba(234, 240, 247, .86);
+  --correct-line: rgba(44, 117, 86, .28);
+  --incorrect-line: rgba(176, 65, 62, .26);
+  --caution-line: rgba(122, 100, 24, .16);
+  --treat-face: rgba(255, 255, 255, .6);
+}
+
+/* --- glass · dark --------------------------------------------------------------------------
+   Dark inorganic scene: deep blue-grey ground (not black, not warm), light ink, dark glass faces.
+   Lighting stack retuned for dark: a bright top rim and a cool caustic carry the glass edge; the
+   white sheen is kept faint so light ink keeps its contrast (computed in THEMES_REPORT.md). */
+:root[data-scheme="dark"] {
+  color-scheme: dark;
+  --theme-color: #121821;
+  --bg: #121821;
+  --bg-light:
+    radial-gradient(1100px 620px at 8% -8%, rgba(120, 150, 200, .16), rgba(120, 150, 200, 0) 62%),
+    radial-gradient(900px 560px at 100% 12%, rgba(46, 124, 214, .14), rgba(46, 124, 214, 0) 66%),
+    radial-gradient(760px 520px at 30% 100%, rgba(90, 110, 150, .12), rgba(90, 110, 150, 0) 70%);
+  --surface: #1A212B;
+  --surface-2: #212934;
+  --ink: #E7ECF2;
+  --ink-sub: #B8C2CD;
+  --ink-faint: #8A95A3;
+  --glass: rgba(36, 46, 60, .50);
+  --glass-hover: rgba(52, 64, 82, .62);
+  --glass-strong: rgba(18, 24, 33, .94);
+  --glass-filter: blur(22px) saturate(160%);
+  --glass-refract-sat: 160%;
+  --sheen: linear-gradient(180deg, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, .025) 36%, rgba(255, 255, 255, 0) 52%);
+  --sheen-float:
+    linear-gradient(180deg, rgba(255, 255, 255, .08) 0%, rgba(255, 255, 255, .03) 34%, rgba(255, 255, 255, 0) 54%),
+    radial-gradient(70% 140% at 0% 0%, rgba(170, 200, 255, .05), rgba(170, 200, 255, 0) 60%),
+    radial-gradient(60% 120% at 100% 100%, rgba(120, 170, 255, .04), rgba(120, 170, 255, 0) 60%);
+  --rim:
+    inset 0 1px 0 rgba(255, 255, 255, .30),
+    inset 1px 1px 0 rgba(255, 255, 255, .12),
+    inset -1px -1px 0 rgba(255, 255, 255, .05),
+    inset 0 0 0 1px rgba(255, 255, 255, .07),
+    inset 0 0 6px 1px rgba(0, 0, 0, .22),
+    inset 0 -10px 14px -12px rgba(110, 170, 255, .45);
+  --rim-float:
+    inset 0 1px 0 rgba(255, 255, 255, .42),
+    inset 1px 1px 0 rgba(255, 255, 255, .18),
+    inset -1px -1px 0 rgba(255, 255, 255, .07),
+    inset 0 0 0 1px rgba(255, 255, 255, .10),
+    inset 0 0 10px 1px rgba(0, 0, 0, .28),
+    inset 0 -14px 18px -16px rgba(110, 170, 255, .60);
+  --rim-low: rgba(0, 0, 0, .30);
+  --edge: 0 0 0 1px rgba(0, 0, 0, .40);
+  --edge-float: 0 0 0 1px rgba(0, 0, 0, .50);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .30), 0 12px 30px -8px rgba(0, 0, 0, .45);
+  --shadow-hover: 0 1px 2px rgba(0, 0, 0, .32), 0 18px 40px -10px rgba(0, 0, 0, .55);
+  --shadow-float: 0 1px 2px rgba(0, 0, 0, .40), 0 4px 10px -2px rgba(0, 0, 0, .30), 0 20px 48px -10px rgba(0, 0, 0, .60);
+  --press-swell: radial-gradient(120% 140% at 50% 0%, rgba(255, 255, 255, .12), rgba(255, 255, 255, 0) 65%);
+  --hairline: rgba(220, 230, 245, .12);
+  --hairline-strong: rgba(220, 230, 245, .22);
+  --accent: #5C9CEB;
+  --accent-ink: #8FBDF4;
+  --accent-face: #1C2D44;
+  --accent-line: rgba(92, 156, 235, .55);
+  --accent-fill: #2D6BB8;
+  --accent-hover: #2862AA;
+  --flame: #F0874E;
+  --flame-ink: #F6A57A;
+  --flame-face: #35241B;
+  --flame-fill: #B4440F;
+  --correct: #4FAE85;
+  --correct-ink: #86D3AF;
+  --correct-face: #15302A;
+  --correct-fill: #2C7556;
+  --incorrect: #E2726D;
+  --incorrect-ink: #F3A29E;
+  --incorrect-face: #3A1E22;
+  --incorrect-fill: #A93D3A;
+  --info-face: #1A293B;
+  --caution-face: #2C2918;
+  --caution: #C9AA4C;
+  --caution-ink: #E8D08A;
+  --ai-face: #212338;
+  --ai-ink: #BEB9EA;
+  --disabled-face: #28303A;
+  --track: rgba(220, 230, 245, .12);
+  --mark-line: #7C8796;
+  --ink-rgb: 231, 236, 242;
+  --shade-rgb: 0, 0, 0;
+  --shadow-rgb: 0, 0, 0;
+  --accent-rgb: 92, 156, 235;
+  --ai-rgb: 190, 185, 234;
+  --flame-ink-rgb: 246, 165, 122;
+  --btn-primary-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 1px 2px rgba(0, 0, 0, .40), 0 6px 16px rgba(45, 107, 184, .30);
+  --hi-edge: rgba(255, 255, 255, .22);
+  --press-face: rgba(255, 255, 255, .10);
+  --press-face-strong: rgba(255, 255, 255, .14);
+  --press-face-soft: rgba(255, 255, 255, .08);
+  --pointer-glow: rgba(170, 200, 255, .08);
+  --pointer-glow-mid: rgba(170, 200, 255, .03);
+  --res-ok-face: rgba(21, 48, 42, .86);
+  --res-ng-face: rgba(58, 30, 34, .86);
+  --res-view-face: rgba(26, 41, 59, .86);
+  --correct-line: rgba(79, 174, 133, .35);
+  --incorrect-line: rgba(226, 114, 109, .35);
+  --caution-line: rgba(201, 170, 76, .22);
+  --treat-face: rgba(255, 255, 255, .05);
+  /* 薪KUMA is flat dark ink on alpha: a hairline of cold light keeps its outline off the ground */
+  --kuma-filter: drop-shadow(0 0 .6px rgba(230, 238, 250, .55)) drop-shadow(0 4px 12px rgba(0, 0, 0, .35));
+}
+
+/* --- calm · light ----------------------------------------------------------------------------
+   Readability first, for long sessions: NO glass. Flat opaque faces, no backdrop-filter, no sheen
+   or rim stacks (a box-shadow list needs a value, so the rims become a no-op shadow), hairline
+   borders, minimal shadow, maximum contrast. */
+:root[data-theme="calm"] {
+  --theme-color: #F3F4F6;
+  --bg: #F3F4F6;
+  --bg-light: none;
+  --surface: #FFFFFF;
+  --surface-2: #F2F4F6;
+  --ink: #15181C;
+  --ink-sub: #434A53;
+  --ink-faint: #646C76;
+  --glass: #FFFFFF;
+  --glass-hover: #F8F9FA;
+  --glass-strong: #FFFFFF;
+  --glass-filter: none;
+  --sheen: none;
+  --sheen-float: none;
+  --rim: 0 0 0 0 transparent;
+  --rim-float: 0 0 0 0 transparent;
+  --rim-low: rgba(21, 24, 28, .08);
+  --edge: 0 0 0 1px rgba(21, 24, 28, .12);
+  --edge-float: 0 0 0 1px rgba(21, 24, 28, .14);
+  --shadow: 0 1px 2px rgba(21, 24, 28, .04);
+  --shadow-hover: 0 1px 3px rgba(21, 24, 28, .08);
+  --shadow-float: 0 1px 3px rgba(21, 24, 28, .08), 0 4px 12px -6px rgba(21, 24, 28, .12);
+  --press-swell: none;
+  --hairline: rgba(21, 24, 28, .12);
+  --hairline-strong: rgba(21, 24, 28, .24);
+  --pointer-glow: transparent;
+  --pointer-glow-mid: transparent;
+  --hi-edge: transparent;
+  --press-face: #ECEFF2;
+  --press-face-strong: #ECEFF2;
+  --press-face-soft: #ECEFF2;
+  --res-ok-face: var(--correct-face);
+  --res-ng-face: var(--incorrect-face);
+  --res-view-face: var(--info-face);
+  --treat-face: #FFFFFF;
+  --ink-rgb: 21, 24, 28;
+  --shade-rgb: 21, 24, 28;
+  --shadow-rgb: 21, 24, 28;
+}
+
+/* --- calm · dark ------------------------------------------------------------------------------
+   A true dark reading theme: soft neutral-dark ground, high-contrast ink, muted accents. */
+:root[data-theme="calm"][data-scheme="dark"] {
+  --theme-color: #1A1C1F;
+  --bg: #1A1C1F;
+  --surface: #232629;
+  --surface-2: #2B2F33;
+  --ink: #ECEEF0;
+  --ink-sub: #B6BCC3;
+  --ink-faint: #8F969E;
+  --glass: #232629;
+  --glass-hover: #2A2E32;
+  --glass-strong: #232629;
+  --rim-low: rgba(0, 0, 0, .30);
+  --edge: 0 0 0 1px rgba(236, 238, 240, .10);
+  --edge-float: 0 0 0 1px rgba(236, 238, 240, .12);
+  --shadow: 0 1px 2px rgba(0, 0, 0, .25);
+  --shadow-hover: 0 1px 3px rgba(0, 0, 0, .35);
+  --shadow-float: 0 1px 3px rgba(0, 0, 0, .35), 0 4px 12px -6px rgba(0, 0, 0, .45);
+  --hairline: rgba(236, 238, 240, .12);
+  --hairline-strong: rgba(236, 238, 240, .24);
+  --accent: #6A9FDB;
+  --accent-ink: #9CC2EE;
+  --accent-face: #26313F;
+  --accent-line: rgba(106, 159, 219, .55);
+  --accent-fill: #2F67A8;
+  --accent-hover: #2A5D98;
+  --flame: #E8875A;
+  --flame-ink: #F2A982;
+  --flame-face: #36271F;
+  --flame-fill: #B4440F;
+  --correct: #5FA585;
+  --correct-ink: #93D0B3;
+  --correct-face: #1F2E28;
+  --correct-fill: #2C6E51;
+  --incorrect: #D07A76;
+  --incorrect-ink: #EFA9A5;
+  --incorrect-face: #352527;
+  --incorrect-fill: #A03E3A;
+  --info-face: #222C38;
+  --caution-face: #2E2B21;
+  --caution: #BFA65A;
+  --caution-ink: #E3CF8E;
+  --ai-face: #28293A;
+  --ai-ink: #C3BFE6;
+  --disabled-face: #2E3236;
+  --track: rgba(236, 238, 240, .12);
+  --mark-line: #80878F;
+  --press-face: #2E3236;
+  --press-face-strong: #2E3236;
+  --press-face-soft: #2E3236;
+  --treat-face: #232629;
+  --ink-rgb: 236, 238, 240;
+  --shade-rgb: 0, 0, 0;
+  --shadow-rgb: 0, 0, 0;
+  --accent-rgb: 106, 159, 219;
+  --ai-rgb: 195, 191, 230;
+  --flame-ink-rgb: 242, 169, 130;
+  --btn-primary-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+  --kuma-filter: drop-shadow(0 0 .6px rgba(236, 238, 240, .5));
+}
+
+/* --- fallbacks: opaque faces, every theme ------------------------------------------------------
+   no backdrop-filter (old engines, some low-power modes) and prefers-reduced-transparency: glass
+   becomes an opaque cold face; lighting stays. Calm is opaque already. */
+/* V4.3 tokens (ink-sub-float / glass-filter-float / disc+advice faces) per theme x scheme.
+   Light values live in the base block; these keep dark/calm coherent. */
+:root[data-scheme="dark"] {
+  --ink-sub-float: #C9D3DE;
+  --glass-filter-float: blur(18px) saturate(170%) brightness(1.04);
+  --disc-face: linear-gradient(180deg, #232E3C 0%, #1C2531 100%);
+  --disc-face-open: linear-gradient(180deg, #273444 0%, #202B39 100%);
+  --disc-face-press: linear-gradient(180deg, #2C3A4C 0%, #232E3C 100%);
+  --advice-face: linear-gradient(160deg, #262640 0%, #202033 60%, #1E1E30 100%);
+  --bezel-ring: rgba(255, 255, 255, .08);
+}
+:root[data-theme="calm"] {
+  --spec-intensity: 0;
+  --ink-sub-float: var(--ink-sub);
+  --glass-filter-float: none;
+  --disc-face: linear-gradient(180deg, #F2F4F6 0%, #F2F4F6 100%);
+  --disc-face-open: linear-gradient(180deg, #ECEFF2 0%, #ECEFF2 100%);
+  --disc-face-press: linear-gradient(180deg, #FFFFFF 0%, #FFFFFF 100%);
+  --advice-face: linear-gradient(160deg, #F1F2F8 0%, #F1F2F8 100%);
+  --bezel-ring: transparent;
+}
+:root[data-theme="calm"][data-scheme="dark"] {
+  --ink-sub-float: var(--ink-sub);
+  --glass-filter-float: none;
+  --disc-face: linear-gradient(180deg, #2B2F33 0%, #2B2F33 100%);
+  --disc-face-open: linear-gradient(180deg, #31363B 0%, #31363B 100%);
+  --disc-face-press: linear-gradient(180deg, #2B2F33 0%, #2B2F33 100%);
+  --advice-face: linear-gradient(160deg, #2A2A38 0%, #2A2A38 100%);
+  --bezel-ring: transparent;
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  :root { --glass: #F7F9FB; --glass-strong: #FAFBFC; --ink-sub-float: var(--ink-sub); }
+  :root[data-scheme="dark"] { --glass: #1E2631; --glass-strong: #19202A; }
+  :root[data-theme="calm"] { --glass: #FFFFFF; --glass-strong: #FFFFFF; }
+  :root[data-theme="calm"][data-scheme="dark"] { --glass: #232629; --glass-strong: #232629; }
+}
+/* user asked for less transparency: opaque faces in every theme, lighting stays */
+@media (prefers-reduced-transparency: reduce) {
+  :root { --glass: #F7F9FB; --glass-strong: #FAFBFC; --glass-hover: #FFFFFF; --ink-sub-float: var(--ink-sub); }
+  :root[data-scheme="dark"] { --glass: #1E2631; --glass-strong: #19202A; --glass-hover: #242D39; }
+  :root[data-theme="calm"] { --glass: #FFFFFF; --glass-strong: #FFFFFF; --glass-hover: #F8F9FA; }
+  :root[data-theme="calm"][data-scheme="dark"] { --glass: #232629; --glass-strong: #232629; --glass-hover: #2A2E32; }
+}

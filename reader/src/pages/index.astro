@@ -1,0 +1,189 @@
+---
+import Base from '../layouts/Base.astro';
+import { publishedQuals, publishedSessions, publishedCount, challenges, missingSessions, explanationCounts } from '../lib/site';
+import { brandExpr } from '../lib/assets';
+import { envOf } from '../lib/page';
+import { challengePath, codeExample } from '../lib/ids';
+import { sessionLabelOf, sessionRangeLabelOf, sessionListLabelOf, sessionUnitOf, commonSessionUnitOf, codePrefixOf, codePrefixListOf } from '../components/qual-labels';
+import { ICON } from '../lib/icons';
+const env = envOf(Astro);
+const quals = await publishedQuals(env);
+const chs = (await challenges(env)).filter((c) => quals.some((q) => q.id === c.qualificationId));
+// per-qualification figures, fetched once (cached in the data layer)
+const info = new Map(await Promise.all(quals.map(async (q) => [q.id, {
+  ss: await publishedSessions(env, q.id), count: await publishedCount(env, q.id), missing: await missingSessions(env, q.id),
+}] as const)));
+// scene stats: real counts from the published index
+const totalQ = quals.reduce((t, q) => t + info.get(q.id)!.count, 0);
+const totalS = quals.reduce((t, q) => t + info.get(q.id)!.ss.length, 0);
+const totalUnit = commonSessionUnitOf(quals);
+// code-search prefixes, in published order (config compactCode.prefix, else lib/ids QUAL_PREFIX)
+const prefixes = codePrefixListOf(quals);
+const firstPrefix = quals[0] ? codePrefixOf(quals[0]) : '';
+const csExample = firstPrefix ? `${firstPrefix}${codeExample(quals[0].id).code}` : codeExample('medical').code;
+
+// ---------- 資格を選ぶ (scale: featured + recent + filter + category groups) ----------
+const explained = await explanationCounts(env);
+// category: registry.category when a non-empty string; else 医療系 for 厚生労働省, else その他
+const categoryOf = (q: (typeof quals)[number]): string => {
+  const c = (q as { category?: unknown }).category;
+  if (typeof c === 'string' && c.trim() !== '') return c.trim();
+  return q.authority === '厚生労働省' ? '医療系' : 'その他';
+};
+const KNOWN_CATS = ['医療系', '情報系', '電気・無線', '不動産・建設'];
+const groupMap = new Map<string, typeof quals>();
+for (const q of quals) {
+  const c = categoryOf(q);
+  if (!groupMap.has(c)) groupMap.set(c, []);
+  groupMap.get(c)!.push(q); // quals is already in sortOrder → order preserved inside a group
+}
+const catOrder = [
+  ...KNOWN_CATS.filter((c) => groupMap.has(c)),
+  ...[...groupMap.keys()].filter((c) => !KNOWN_CATS.includes(c) && c !== 'その他'),
+  ...(groupMap.has('その他') ? ['その他'] : []),
+];
+const groups = catOrder.map((c, i) => ({ cat: c, slug: `qual-group-${i}`, quals: groupMap.get(c)! }));
+// single-sourced meta text for featured card + rows (recent rows are clones of the group rows)
+const metaOf = (q: (typeof quals)[number]) => {
+  const { ss, count, missing } = info.get(q.id)!;
+  const sessions = ss.map((s) => s.session);
+  const range = ss.length === 0 ? '' : ss.length === 1 ? sessionLabelOf(q, ss[0].session)
+    : sessionRangeLabelOf(q, Math.min(...sessions), Math.max(...sessions));
+  return {
+    count: count.toLocaleString('ja-JP'),
+    sessions: `${ss.length}${sessionUnitOf(q)}分${range ? `（${range}）` : ''}`,
+    expl: explained.get(q.id) ?? 0,
+    sub: `${q.authority}${missing.length ? `・${sessionListLabelOf(q, missing)}は準備中` : ''}`,
+  };
+};
+const searchOf = (q: (typeof quals)[number]) =>
+  [q.displayName, (q as { shortName?: string }).shortName, q.authority, categoryOf(q), q.id].filter(Boolean).join(' ');
+const flagship = quals[0];
+---
+<Base title="臥薪嘗胆 — 国家試験 過去問演習" wide>
+  <section class="portal-top" slot="top" aria-labelledby="portal-title">
+    <div class="wrap portal-in">
+      <div class="portal-copy">
+        <p class="eyebrow">国家試験 過去問演習</p>
+        <h1 class="portal-title" id="portal-title">臥薪嘗胆</h1>
+        <p class="portal-roman" aria-hidden="true">GASHIN SHOTAN</p>
+      </div>
+      <span class="kuma-stand"><img class="kuma kuma-portal" src={brandExpr('normal')} alt="薪KUMA" width="212" height="212"></span>
+      <p class="portal-lead">薪をくべて、火を育てる。公式資料と照合した過去問を、登録なしで今すぐ。</p>
+      <ul class="stat-chips" aria-label="収録状況">
+        <li class="chip"><b>{totalQ.toLocaleString('ja-JP')}</b>問を収録</li>
+        <li class="chip"><b>{quals.length}</b>資格</li>
+        <li class="chip"><b>{totalS}</b>{totalUnit}分</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="portal-cols">
+    {/* v4: both columns wrap their sections in a div so the h2 margins collapse the same way
+        (a bare grid-item section kept its own margin → left heading sat 32px below the right one) */}
+    <div>
+    <section class="section" aria-labelledby="pick-title">
+      <h2 class="h2" id="pick-title">資格を選ぶ</h2>
+      <div class="qual-picker" data-qual-picker>
+        {flagship && (() => {
+          const m = metaOf(flagship);
+          return (
+            <a class="tile tile-lg qual-featured" href={`/${flagship.id}/`} data-featured-qual data-qual-id={flagship.id}>
+              <span class="tile-body">
+                <span class="qual-badge">まずはここから</span>
+                <span class="tile-title">{flagship.displayName}</span>
+                <span class="tile-num"><b>{m.count}</b>問・{m.sessions}{m.expl > 0 && <span class="qual-nowrap">・解説 {m.expl.toLocaleString('ja-JP')}問</span>}</span>
+                <span class="tile-sub">{m.sub}</span>
+              </span>
+              <span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span>
+            </a>
+          );
+        })()}
+        <section class="qual-recent" data-recent-quals aria-labelledby="qual-recent-title" hidden>
+          <h3 class="qual-group-title" id="qual-recent-title">最近使った資格</h3>
+          <ul class="qual-list" data-recent-list></ul>
+        </section>
+        <div class="qual-search" data-qual-search hidden>
+          <label class="qual-search-label" for="qual-search-input">資格名・分野・所管で絞り込む</label>
+          <div class="qual-search-row">
+            <input id="qual-search-input" type="search" data-qual-search-input enterkeyhint="search" autocomplete="off" spellcheck="false" placeholder="例: 看護、医療系" aria-describedby="qual-search-count">
+            <button type="button" class="qual-search-clear" data-qual-search-clear aria-label="絞り込みを解除" hidden><span aria-hidden="true">×</span></button>
+          </div>
+          <p class="qual-search-count" id="qual-search-count" data-qual-search-count role="status">全{quals.length}資格</p>
+        </div>
+        <div class="qual-groups">
+          {groups.map((g) => (
+            <section class="qual-group" data-qual-group={g.cat} aria-labelledby={g.slug}>
+              <h3 class="qual-group-title" id={g.slug}>{g.cat}<span class="qual-group-n">（{g.quals.length}）</span></h3>
+              <ul class="qual-list">
+                {g.quals.map((q) => {
+                  const m = metaOf(q);
+                  return (
+                    <li>
+                      <a class="qual-row" href={`/${q.id}/`} data-qual-row data-qual-id={q.id} data-search={searchOf(q)}>
+                        <span class="qual-row-body">
+                          <span class="qual-row-name">{q.displayName}</span>
+                          <span class="qual-row-meta"><span class="qual-row-num">{m.count}</span>問・{m.sessions}{m.expl > 0 && <span class="qual-nowrap">・解説 {m.expl.toLocaleString('ja-JP')}問</span>}</span>
+                          <span class="qual-row-meta">{m.sub}</span>
+                        </span>
+                        <span class="qual-row-arrow" aria-hidden="true" set:html={ICON.arrow}></span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
+        <div class="qual-empty" data-qual-search-empty hidden>
+          <p>条件に合う資格はありません。</p>
+          <button type="button" class="btn btn-ghost btn-sm qual-empty-clear" data-qual-search-reset>絞り込みを解除</button>
+        </div>
+      </div>
+      {chs.length > 0 && (
+        <Fragment>
+          <h2 class="h2">チャレンジ</h2>
+          <div class="tiles">
+          {chs.map((c) => (
+            <a class="tile" href={challengePath(c.setId, c.version)}>
+              <span class="tile-ic" aria-hidden="true" set:html={ICON.flag}></span>
+              <span class="tile-body"><span class="tile-title">{c.title}</span><span class="tile-sub">同じURLで誰でも同じ問題に挑戦できます</span></span>
+              <span class="tile-num"><b>{c.questionIds.length}</b>問</span>
+              <span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span>
+            </a>
+          ))}
+          </div>
+        </Fragment>
+      )}
+    </section>
+    </div>
+    <div>
+      <section class="section" aria-labelledby="find-title">
+        <h2 class="h2" id="find-title">問題番号で探す</h2>
+        <form class="code-search is-flush" data-code-search role="search" action="#" autocomplete="off">
+          <label for="cs-input">{prefixes.join('・')}を先頭に付けると資格を指定できます</label>
+          <div class="cs-row"><input id="cs-input" type="search" inputmode="text" enterkeyhint="search" data-cs-input placeholder={`例: ${csExample}`} aria-describedby="cs-msg"><button type="submit" class="btn btn-primary">探す</button></div>
+          <p id="cs-msg" class="cs-msg" data-cs-msg role="status" hidden></p>
+          <ul class="cs-cands" data-cs-cands hidden></ul>
+        </form>
+      </section>
+      <section class="section" aria-labelledby="about-title">
+        <h2 class="h2" id="about-title">このサイトについて</h2>
+        <div class="note-card">
+          <ul class="prose">
+            <li>問題と正答は公式公表資料から転記し、原本と照合済みです。</li>
+            <li>解説はAI生成のもので、順次公開します（現在は問題演習のみ）。</li>
+            <li>学習履歴はこの端末内にだけ保存され、サーバには送られません。</li>
+          </ul>
+          <p><a href="/about/">詳しく読む</a></p>
+        </div>
+      </section>
+    </div>
+  </div>
+</Base>
+<script>
+  import { initCodeSearch } from '../client/codesearch';
+  import { initQualPicker } from '../client/qualpicker';
+  initCodeSearch();
+  initQualPicker();
+</script>

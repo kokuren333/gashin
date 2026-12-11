@@ -1,0 +1,106 @@
+---
+import Base from '../../../layouts/Base.astro';
+import { registry } from '../../../lib/site';
+import { envOf, notFound } from '../../../lib/page';
+const { qual } = Astro.params;
+// registry() applies the publication + rights gate (null -> 404)
+const reg = qual ? await registry(envOf(Astro), qual) : null;
+if (!reg) return notFound(Astro);
+---
+<Base title={`学習データ｜${reg.displayName}｜臥薪嘗胆`} qual={reg} nav="data" noindex wide>
+  <nav class="breadcrumb"><a href={`/${qual}/`}>{reg.displayName}</a> ＞ データ</nav>
+  <h1 class="h1">学習データ</h1>
+  <div id="data" class="panel-grid" data-qual={qual}>
+    <p class="notice measure">学習履歴（解答・正誤・ブックマーク）はこの端末のブラウザ内にだけ保存されています。サーバに送られることはありません。端末やブラウザを変えるときは、書き出したファイルを読み込んでください。</p>
+    <section class="section">
+      <h2 class="h2">保存状況</h2>
+      <p>記録のある問題 <strong data-n>—</strong>問</p>
+      <p class="meta">使用容量の目安: <span data-usage>—</span></p>
+      <p class="meta">履歴フォーマット: <span data-fmt></span></p>
+    </section>
+    <section class="section">
+      <h2 class="h2">書き出し（エクスポート）</h2>
+      <p class="meta">この資格の履歴を JSON ファイルとして保存します。</p>
+      <button type="button" class="btn btn-primary" data-export>JSONを書き出す</button>
+    </section>
+    <section class="section">
+      <h2 class="h2">読み込み（インポート）</h2>
+      <p><label class="meta" for="data-file">書き出したJSONファイルを選ぶ</label><br><input id="data-file" type="file" accept="application/json,.json" data-file></p>
+      <div data-import-choice hidden>
+        <p data-import-summary></p>
+        <p class="row-actions"><button type="button" class="btn btn-primary" data-merge>統合する（新しい記録を優先）</button><button type="button" class="btn btn-ghost" data-replace>すべて置き換える</button></p>
+      </div>
+      <p data-import-msg role="status"></p>
+    </section>
+    <section class="section">
+      <h2 class="h2">全消去</h2>
+      <p class="meta">この資格の履歴をすべて削除します。元に戻せません。</p>
+      <button type="button" class="btn btn-danger" data-wipe>履歴をすべて消去</button>
+    </section>
+  </div>
+</Base>
+<script>
+  import { exportFile, getAll, validateImport, mergeImport, putMany, clearAll, HISTORY_FORMAT, HISTORY_SCHEMA_VERSION, type HistRecord } from '../../../client/db';
+  const root = document.getElementById('data')!;
+  const qual = root.dataset.qual!;
+  const $ = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+  $('[data-fmt]').textContent = `${HISTORY_FORMAT} v${HISTORY_SCHEMA_VERSION}`;
+  let pending: Record<string, HistRecord> | null = null;
+  async function refresh() {
+    try { $('[data-n]').textContent = String(Object.keys(await getAll(qual)).length); } catch { $('[data-n]').textContent = '（このブラウザでは保存領域を利用できません）'; }
+    try {
+      const est = await navigator.storage?.estimate?.();
+      if (est && est.usage != null) $('[data-usage]').textContent = `約${(est.usage / 1024).toFixed(0)} KB（このサイト全体${est.quota ? `／上限 約${Math.round(est.quota / 1024 / 1024)} MB` : ''}）`;
+      else $('[data-usage]').textContent = '取得できません';
+    } catch { $('[data-usage]').textContent = '取得できません'; }
+  }
+  $('[data-export]').addEventListener('click', async () => {
+    const f = await exportFile(qual);
+    const blob = new Blob([JSON.stringify(f, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `gashin-history-${qual}-v${HISTORY_SCHEMA_VERSION}.json`;
+    document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  });
+  $<HTMLInputElement>('[data-file]').addEventListener('change', async (e) => {
+    const file = (e.target as HTMLInputElement).files?.[0];
+    const msg = $('[data-import-msg]');
+    msg.className = ''; msg.textContent = '';
+    $('[data-import-choice]').hidden = true;
+    pending = null;
+    if (!file) return;
+    try {
+      let data: unknown;
+      try { data = JSON.parse(await file.text()); } catch { throw new Error('JSONとして読み込めません（ファイルが壊れているか、JSONではありません）。'); }
+      pending = validateImport(qual, data);
+      $('[data-import-summary]').textContent = `${Object.keys(pending).length}問分の記録を読み込めます。取り込み方法を選んでください（既存の履歴はこの時点では変更されていません）。`;
+      $('[data-import-choice]').hidden = false;
+    } catch (err) {
+      msg.className = 'msg-err';
+      msg.textContent = `読み込めませんでした。既存の履歴は変更していません。\n${(err as Error).message}`;
+    }
+  });
+  $('[data-merge]').addEventListener('click', async () => {
+    if (!pending) return;
+    const r = await mergeImport(qual, pending);
+    $('[data-import-msg]').className = 'msg-ok';
+    $('[data-import-msg]').textContent = `統合しました（${r.total}件中 ${r.taken}件を取り込み。同じ問題は更新日時が新しい記録を優先）。`;
+    $('[data-import-choice]').hidden = true; pending = null; refresh();
+  });
+  $('[data-replace]').addEventListener('click', async () => {
+    if (!pending) return;
+    if (!confirm('現在の履歴をすべて削除し、ファイルの内容に置き換えます。よろしいですか？')) return;
+    await putMany(qual, pending, true);
+    $('[data-import-msg]').className = 'msg-ok';
+    $('[data-import-msg]').textContent = `置き換えました（${Object.keys(pending).length}件）。`;
+    $('[data-import-choice]').hidden = true; pending = null; refresh();
+  });
+  $('[data-wipe]').addEventListener('click', async () => {
+    if (!confirm('この資格の学習履歴をすべて消去します。元に戻せません。よろしいですか？')) return;
+    await clearAll(qual);
+    localStorage.removeItem(`gashin:${qual}:run`);
+    refresh();
+  });
+  refresh();
+</script>

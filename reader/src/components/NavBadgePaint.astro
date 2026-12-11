@@ -1,0 +1,20 @@
+---
+// FLASH fix: paints the review badges ([data-nav-badge]) from the localStorage summary mirror
+// synchronously (no wait for IndexedDB). Used right after the header nav and after the bottom nav.
+import { SUMMARY_KEY } from '../lib/summary';
+const { qual } = Astro.props as { qual: string };
+---
+<script is:inline define:vars={{ gsSumKey: SUMMARY_KEY(qual) }}>
+    // FLASH fix: review badge from the localStorage mirror before first paint (module below re-checks IndexedDB)
+    (function () {
+      try {
+        var s = JSON.parse(localStorage.getItem(gsSumKey) || 'null');
+        var n = s && s.v === 1 ? s.wrong : 0;
+        if (n > 0) document.querySelectorAll('[data-nav-badge]').forEach(function (el) {
+          el.textContent = n > 99 ? '99+' : String(n);
+          el.setAttribute('aria-label', '誤答 ' + n + '問');
+          el.hidden = false;
+        });
+      } catch (e) { /* */ }
+    })();
+</script>

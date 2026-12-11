@@ -1,0 +1,145 @@
+{
+  "schemaVersion": "2.0",
+  "id": "ipa-ap",
+  "displayName": "応用情報技術者試験",
+  "shortName": "応用情報",
+  "sortOrder": 1000,
+  "category": "情報系",
+  "authority": "独立行政法人情報処理推進機構（IPA）",
+  "urlSlug": "ipa-ap",
+  "publicationStatus": "example",
+  "licenseRegistryId": "ipa_ap",
+  "sessions": [],
+  "plannedSessions": [],
+  "curriculum": null,
+  "rightsExceptionsFile": null,
+  "deploymentMode": "A",
+  "naming": {
+    "sessionTemplate": "令和{n}年度",
+    "sessionUnit": "期",
+    "sessionGroupLabel": "年度別",
+    "bookletLabel": "時間区分",
+    "blockKind": "時間区分",
+    "blockLabels": {
+      "AM": "午前",
+      "PM": "午後"
+    },
+    "blockTitles": {
+      "AM": "午前",
+      "PM": "午後"
+    }
+  },
+  "structure": {
+    "blocks": [
+      {
+        "id": "AM",
+        "label": "午前"
+      },
+      {
+        "id": "PM",
+        "label": "午後"
+      }
+    ],
+    "curriculumKind": "syllabus",
+    "curriculumLabel": "シラバス"
+  },
+  "papers": [
+    {
+      "id": "AM",
+      "label": "午前",
+      "shortLabel": "AM",
+      "order": 1,
+      "numbering": "restart",
+      "aliases": [
+        "午前",
+        "AM",
+        "前"
+      ],
+      "subject": null
+    },
+    {
+      "id": "PM",
+      "label": "午後",
+      "shortLabel": "PM",
+      "order": 2,
+      "numbering": "restart",
+      "aliases": [
+        "午後",
+        "PM",
+        "後"
+      ],
+      "subject": null
+    }
+  ],
+  "attribution": {
+    "sourceTemplate": "出典: {authority}ウェブサイト",
+    "answerSourceLabel": "正答",
+    "questionSourceTemplate": "出典：{session} {exam} {block} 問{number}",
+    "licenseNote": "年度・期・試験区分・時間区分・問番号を出典に明記し、問題の一部を改変した場合はその旨を明記します"
+  },
+  "compactCode": {
+    "prefix": "AP",
+    "example": {
+      "code": "2025春午前1",
+      "session": "2025-spring",
+      "block": "AM",
+      "number": 1
+    },
+    "explainTemplate": "「{code}」は{session}・{block}・{number}番です。年度と期（例：2025春）、時間区分、問番号で指定します。"
+  },
+  "sessionEntries": [
+    {
+      "key": "2024-autumn",
+      "label": "令和6年度 秋期",
+      "session": null,
+      "year": 2024,
+      "term": "秋期",
+      "status": "planned",
+      "codeAliases": [
+        "2024秋",
+        "令和6年度秋期"
+      ]
+    },
+    {
+      "key": "2025-spring",
+      "label": "令和7年度 春期",
+      "session": null,
+      "year": 2025,
+      "term": "春期",
+      "status": "planned",
+      "codeAliases": [
+        "2025春",
+        "令和7年度春期"
+      ]
+    },
+    {
+      "key": "2025-autumn",
+      "label": "令和7年度 秋期",
+      "session": null,
+      "year": 2025,
+      "term": "秋期",
+      "status": "planned",
+      "codeAliases": [
+        "2025秋",
+        "令和7年度秋期"
+      ]
+    }
+  ],
+  "license": {
+    "reproduction": true,
+    "commercial_use": "conditional",
+    "modification": "allowed_with_disclosure",
+    "attribution_required": true,
+    "notification_required": false,
+    "notification": {
+      "required": false,
+      "recordedAt": null,
+      "note": null
+    },
+    "excludedSubjects": [],
+    "purposeCondition": "情報処理技術者試験制度・情報処理安全確保支援士制度の意義に反しない利用（教育目的など）に限る",
+    "terms_url": "https://www.ipa.go.jp/shiken/faq.html",
+    "verified_at": "2026-12-10",
+    "terms_coverage": "公式FAQによると、法令に特別の定めがある場合を除き、試験制度の意義に反しない利用（教育目的など）に許諾・使用料は不要。問題集やテキストへの使用もこの条件に従う。著作権は放棄されていない。出典は年度・期・試験区分・時間区分・問番号を明記し、問題の一部を改変した場合はその旨を明記する。"
+  }
+}

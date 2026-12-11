@@ -1,0 +1,142 @@
+---
+import Base from '../layouts/Base.astro';
+import { publishedQuals, publishedSessions, coverage, type Registry } from '../lib/site';
+import { envOf } from '../lib/page';
+import {
+  sessionListLabelOf, answerSourceLabelOf, sourceLabelOf, licenseNoteOf, pdlNameOf, pdlUrlOf, termsUrlOf,
+  termsTitleOf, termsCoverageOf, licenseVerifiedAtOf, type QualInput,
+} from '../components/qual-labels';
+const env = envOf(Astro);
+const [quals, cov] = await Promise.all([publishedQuals(env), coverage(env)]);
+const sessOf = new Map(await Promise.all(quals.map(async (q) => [q.id, (await publishedSessions(env, q.id)).map((s) => s.session).sort((a, b) => a - b)] as const)));
+// coverage rows carry id + name; match them to the registry for per-qualification session naming
+// (unmatched rows fall back to the default template via the bare id)
+const regOf = (row: { id: string; name: string }): QualInput => quals.find((q) => q.id === row.id || q.displayName === row.name) ?? { id: row.id };
+const fmtSessions = (q: QualInput, ss: number[]) => ss.length ? sessionListLabelOf(q, ss) : '—';
+// coverage.json is built from corpus/inventory + golden manifests; when those inputs were absent at
+// gen time it has no rows. Never render a header-only table: say so and point to the live list instead.
+const hasCoverage = cov.qualifications.length > 0;
+// 収録範囲: qualifications grouped by authority, in published order
+const byAuthority: { authority: string; quals: Registry[] }[] = [];
+for (const q of quals) {
+  const g = byAuthority.find((x) => x.authority === q.authority);
+  if (g) g.quals.push(q); else byAuthority.push({ authority: q.authority, quals: [q] });
+}
+// 出典: one attribution block per authority + identical license data; identical terms_coverage
+// texts inside a block are printed once, with the qualifications they apply to (none is dropped)
+const attrKey = (q: Registry) => JSON.stringify([q.authority, termsUrlOf(q), pdlUrlOf(q), licenseVerifiedAtOf(q), termsTitleOf(q), answerSourceLabelOf(q), sourceLabelOf(q), licenseNoteOf(q)]);
+const attrGroups: { key: string; head: Registry; quals: Registry[]; terms: { text: string; quals: Registry[] }[] }[] = [];
+for (const q of quals) {
+  const key = attrKey(q);
+  let g = attrGroups.find((x) => x.key === key);
+  if (!g) { g = { key, head: q, quals: [], terms: [] }; attrGroups.push(g); }
+  g.quals.push(q);
+  const text = termsCoverageOf(q);
+  if (text) {
+    const t = g.terms.find((x) => x.text === text);
+    if (t) t.quals.push(q); else g.terms.push({ text, quals: [q] });
+  }
+}
+const names = (qs: Registry[]) => qs.map((q) => q.displayName).join('・');
+---
+<Base title="このサイトについて｜臥薪嘗胆" description="出典・検証方針・免責事項" wide>
+  <h1 class="h1">このサイトについて</h1>
+  <div class="prose">
+
+  <p>臥薪嘗胆は、各試験実施機関が公式に公表した国家試験の過去問題と正答（公表されている場合）を、誰でも無料で演習できるようにした学習サイトです。問題と正答はすべて無料で公開します。運営は SLOPHILIA（slophilia.com）が行っています（下の「SLOPHILIA について」を参照）。</p>
+  <p><strong>現在は公式過去問演習（Drill）のみ先行公開中。解説は順次追加します。</strong></p>
+
+  <h2 class="h2">SLOPHILIA について</h2>
+  <p>臥薪嘗胆は SLOPHILIA のプロジェクトです。公開情報を整理して使いやすく届けるサイト群の一つで、KANIKAMA やシン武蔵と同じ SLOPHILIA のファミリーにあたります。</p>
+  <ul>
+    <li><a href="https://slophilia.com">SLOPHILIA（ポータル）</a></li>
+    <li><a href="https://kanikama.slophilia.com">KANIKAMA</a></li>
+    <li><a href="https://musashi.slophilia.com">シン武蔵</a></li>
+  </ul>
+
+  <h2 class="h2">収録範囲と公開予定</h2>
+  <p>現在、{byAuthority.map((g) => `${g.authority}所管の${g.quals.length}資格`).join('、')}{byAuthority.length > 1 ? `（計${quals.length}資格）` : ''}について過去問の収集・照合を進めています。収集対象は資格ごとに{hasCoverage ? '下表のとおりです' : '異なります'}。照合（Golden化）が済んだ回から順次公開します。</p>
+  <ul>
+    {byAuthority.map((g) => <li>{g.authority}: {names(g.quals)}</li>)}
+  </ul>
+  {hasCoverage ? (
+    <Fragment>
+      <p>現在の状態は次のとおりです（{cov.generatedAt.slice(0, 10)} 時点）。</p>
+      <div class="table-scroll"><table>
+        <thead><tr><th>資格</th><th>収集対象</th><th>照合済み（Golden）</th><th>公開中</th></tr></thead>
+        <tbody>
+          {cov.qualifications.map((q) => (
+            <tr>
+              <td>{q.name}</td>
+              <td>{fmtSessions(regOf(q), q.target)}</td>
+              <td>{fmtSessions(regOf(q), q.golden)}</td>
+              <td>{q.published.length ? fmtSessions(regOf(q), q.published) : '準備中'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table></div>
+    </Fragment>
+  ) : (
+    <p>現在公開中の資格と回は、下の「出典」に記載しています。資格ごとの収集・照合の進み具合の一覧は準備中です。</p>
+  )}
+
+  <h2 class="h2">出典</h2>
+  {attrGroups.map((g) => {
+    const a = g.head.authority, pdl = pdlNameOf(g.head), terms = termsUrlOf(g.head), verified = licenseVerifiedAtOf(g.head), title = termsTitleOf(g.head);
+    const note = licenseNoteOf(g.head), ans = answerSourceLabelOf(g.head);
+    return (
+      <Fragment>
+        <p><strong>{a}</strong>（{names(g.quals)}）</p>
+        {pdl ? (
+          <p>収録している問題文・図・{ans}は、{a}が公表した国家試験問題・{ans}（および合格発表時の採点上の取扱い）から転記したものです。{a}ウェブサイトのコンテンツは{pdl}の枠組みで利用しており、出典を明記し、転記・レイアウト変更・図の切り出し等の加工を行っています。第三者が権利を有する可能性のある図で、権利確認が済んでいないものは掲載していません。</p>
+        ) : (
+          <p>収録している問題文・図・{ans}（公表されている場合）は、{a}が公式に公表した資料から転記したものです。{sourceLabelOf(g.head)}{note ? `（${note}）` : ''}。第三者が権利を有する可能性のある図で、権利確認が済んでいないものは掲載していません。</p>
+        )}
+        <ul>
+          {g.quals.map((q) => <li>{q.displayName}: {sessionListLabelOf(q, sessOf.get(q.id)!)}</li>)}
+        </ul>
+        {terms && verified && (pdl ? (
+          <p>利用条件の確認記録: {a}{title ? `「${title}」` : 'の利用規約'}（{terms} ）および同ページ別紙を{verified}に確認し、国家試験問題が{pdl}の適用外リストに含まれないことを確かめました。規約原文はデジタル庁「{pdl}」にあります。</p>
+        ) : (
+          <p>利用条件の確認記録: {a}{title ? `「${title}」` : 'の利用規約'}（{terms} ）を{verified}に確認しました。</p>
+        ))}
+        {g.terms.map((t) => (
+          <p class="meta">利用条件の要約（{t.quals.length === g.quals.length ? (g.quals.length > 1 ? `上記${g.quals.length}資格に共通` : g.quals[0].displayName) : `${names(t.quals)}に適用`}）: {t.text}</p>
+        ))}
+      </Fragment>
+    );
+  })}
+  <p>問題ごとに誤りや権利についてお気づきの点があれば、各問題ページの「誤り・権利に関する報告」からお知らせください。</p>
+
+  <h2 class="h2">検証方針</h2>
+  <ul>
+    <li>問題文は原文どおりに転記します。誤字と思われる箇所も直さず、要約・言い換え・数値の丸め・単位変換は行いません。</li>
+    <li>転記は複数の読み取りによる独立照合と、公式正答表（公表されている場合）との機械的な突合を経たもの（「公式原本照合済み」）だけを公開します。</li>
+    <li>採点除外・複数正解・全員正解などの採点上の取扱いは、公式資料の原文をそのまま引用して表示します。</li>
+    <li>公式資料で非公表の図は復元せず、「公式資料で非公表」と明示します。</li>
+    <li>訂正を行った場合は<a href="/changelog/">訂正履歴</a>に記録します。</li>
+  </ul>
+
+  <h2 class="h2">解説について</h2>
+  <p>問題ごとの解説はAIが生成したものです（「AI生成」と表示）。公式に照合した問題・正答とは区別して表示します。解説は順次追加します。</p>
+
+  <h2 class="h2">学習データ</h2>
+  <p>解答履歴やブックマークは、お使いの端末のブラウザ内（IndexedDB）にだけ保存されます。サーバに送信されることはありません。各資格の「データ」画面から書き出し・読み込み・消去ができます。</p>
+
+  <h2 class="h2">ホーム画面に追加（アプリとして使う）</h2>
+  <p>このサイトはホーム画面に追加して、アプリのように全画面で開けます。以前開いたページは、通信できないときでも開ける場合があります。学習データは端末内に保存されるため、追加しても変わりません。</p>
+  <ul>
+    <li><strong>iPhone / iPad（Safari）</strong>：画面下の共有ボタン（□に↑）→「ホーム画面に追加」→「追加」。</li>
+    <li><strong>Android（Chrome）</strong>：右上のメニュー（⋮）→「アプリをインストール」または「ホーム画面に追加」。</li>
+    <li><strong>PC（Chrome / Edge）</strong>：アドレスバー右側のインストールアイコン→「インストール」。</li>
+  </ul>
+
+  <h2 class="h2">免責</h2>
+  <ul>
+    <li>正答は出題当時に公表されたものです。その後の制度・基準等の改正により、現在の扱いとは異なる場合があります。</li>
+    <li>医療系資格については、正答が現在の診療とは異なる場合があり、本サイトの内容を臨床判断の根拠にしないでください。実際の診療では最新の公式情報・ガイドラインに従ってください。</li>
+    <li>本サイトは各試験実施機関が提供・監修するものではありません。</li>
+    <li>本サイトの利用により生じた損害について、運営者は責任を負いません。</li>
+  </ul>
+  </div>
+</Base>

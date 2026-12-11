@@ -1,0 +1,38 @@
+---
+import Base from '../../layouts/Base.astro';
+import { manifest, publishedQuals } from '../../lib/site';
+import { envOf } from '../../lib/page';
+import { sessionListLabelOf } from '../../components/qual-labels';
+const env = envOf(Astro);
+const [m, quals] = await Promise.all([manifest(env), publishedQuals(env)]);
+// Current publish state, straight from the published index (D1): published sessions per
+// qualification and any excluded question ids recorded for them.
+const rows = quals.map((q) => {
+  const ss = m.qualifications[q.id]?.sessions ?? [];
+  const excluded = ss.flatMap((s) => s.excludedQuestionIds || []);
+  return { name: q.displayName, sessionsLabel: sessionListLabelOf(q, ss.map((s) => s.session).sort((a, b) => a - b)), excluded };
+});
+const totalExcluded = rows.reduce((t, r) => t + r.excluded.length, 0);
+---
+<Base title="訂正履歴｜臥薪嘗胆" description="収録問題の訂正記録と訂正方針" wide>
+  <h1 class="h1">訂正履歴</h1>
+  <div class="prose">
+
+  <h2 class="h2">訂正方針</h2>
+  <ul>
+    <li>収録した問題文・図・正答に誤りが見つかった場合は、このページに「日付・対象の問題・訂正内容」を記録してから公開データを更新します。記録なしの差し替えは行いません。</li>
+    <li>公式資料そのものの誤り・採点上の取扱いの変更があった場合は、公式の公表内容を出典として記録します。臥薪嘗胆が公式本文を書き換えることはありません。</li>
+    <li>誤りの報告は各問題ページの「誤り・権利に関する報告」から受け付けています。報告いただいた内容は確認のうえ、訂正またはその理由をここに記録します。</li>
+    <li>権利に関する指摘を受けた問題は、確認が済むまで一時的に非表示にすることがあります。その場合もこのページに記録します。</li>
+  </ul>
+
+  <h2 class="h2">現在の収録状態</h2>
+  <p>公開データの生成日時: {m.generatedAt.slice(0, 10)}。収録から除外されている問題は現在 {totalExcluded} 件です。</p>
+  <ul>
+    {rows.map((r) => <li>{r.name}: {r.sessionsLabel}を公開中{ r.excluded.length ? `（除外 ${r.excluded.length} 件: ${r.excluded.join(', ')}）` : '' }</li>)}
+  </ul>
+
+  <h2 class="h2">訂正記録</h2>
+  <p>まだ訂正記録はありません。収録データはすべて公式原本との照合を経て公開しており、公開後の訂正が発生した場合はここに時系列で追加します。</p>
+  </div>
+</Base>

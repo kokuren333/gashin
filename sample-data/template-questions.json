@@ -1,0 +1,53 @@
+{
+  "examId": "example",
+  "session": 1,
+  "questionCount": 3,
+  "note": "Synthetic template questions for development/testing only. Not real exam content.",
+  "questions": [
+    {
+      "id": "example-1-A-001", "block": "A", "number": 1,
+      "content": [{"type": "paragraph", "text": "テンプレート問題1: 次のうち正しいものはどれか。"}],
+      "options": [
+        {"label": "a", "blocks": [{"type": "paragraph", "text": "選択肢A（正解）"}]},
+        {"label": "b", "blocks": [{"type": "paragraph", "text": "選択肢B"}]},
+        {"label": "c", "blocks": [{"type": "paragraph", "text": "選択肢C"}]},
+        {"label": "d", "blocks": [{"type": "paragraph", "text": "選択肢D"}]},
+        {"label": "e", "blocks": [{"type": "paragraph", "text": "選択肢E"}]}
+      ],
+      "response": {"type": "choice", "selectCount": 1},
+      "grading": {"type": "exact_set", "answerLabels": ["a"]},
+      "anchor": {"sourcePdfName": "template.pdf", "sourcePdfSha256": "0000000000000000000000000000000000000000000000000000000000000000", "startPage": 1, "endPage": 1},
+      "publicationStatus": "parsed", "uncertainties": [], "printNotes": [], "revision": 1
+    },
+    {
+      "id": "example-1-A-002", "block": "A", "number": 2,
+      "content": [{"type": "paragraph", "text": "テンプレート問題2: 2つ選べ。"}],
+      "options": [
+        {"label": "a", "blocks": [{"type": "paragraph", "text": "選択肢A（正解）"}]},
+        {"label": "b", "blocks": [{"type": "paragraph", "text": "選択肢B（正解）"}]},
+        {"label": "c", "blocks": [{"type": "paragraph", "text": "選択肢C"}]},
+        {"label": "d", "blocks": [{"type": "paragraph", "text": "選択肢D"}]},
+        {"label": "e", "blocks": [{"type": "paragraph", "text": "選択肢E"}]}
+      ],
+      "response": {"type": "choice", "selectCount": 2},
+      "grading": {"type": "exact_set", "answerLabels": ["a", "b"]},
+      "anchor": {"sourcePdfName": "template.pdf", "sourcePdfSha256": "0000000000000000000000000000000000000000000000000000000000000000", "startPage": 1, "endPage": 1},
+      "publicationStatus": "parsed", "uncertainties": [], "printNotes": [], "revision": 1
+    },
+    {
+      "id": "example-1-A-003", "block": "A", "number": 3,
+      "content": [{"type": "paragraph", "text": "テンプレート問題3: 表を含む問題の例。"}, {"type": "table", "rows": [["項目", "値"], ["例", "1"]]}],
+      "options": [
+        {"label": "a", "blocks": [{"type": "paragraph", "text": "選択肢A"}]},
+        {"label": "b", "blocks": [{"type": "paragraph", "text": "選択肢B"}]},
+        {"label": "c", "blocks": [{"type": "paragraph", "text": "選択肢C（正解）"}]},
+        {"label": "d", "blocks": [{"type": "paragraph", "text": "選択肢D"}]},
+        {"label": "e", "blocks": [{"type": "paragraph", "text": "選択肢E"}]}
+      ],
+      "response": {"type": "choice", "selectCount": 1},
+      "grading": {"type": "exact_set", "answerLabels": ["c"]},
+      "anchor": {"sourcePdfName": "template.pdf", "sourcePdfSha256": "0000000000000000000000000000000000000000000000000000000000000000", "startPage": 1, "endPage": 1},
+      "publicationStatus": "parsed", "uncertainties": [], "printNotes": [], "revision": 1
+    }
+  ]
+}

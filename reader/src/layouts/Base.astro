@@ -1,0 +1,186 @@
+---
+import '../styles/global.css';
+import '../styles/motion.css';
+import '../styles/motion-glass.css';
+import { publishedQuals } from '../lib/site';
+import { envOf } from '../lib/page';
+import { ogImageFor, BRAND_ICON } from '../lib/assets';
+import NavBadgePaint from '../components/NavBadgePaint.astro';
+import { NAV_ICON } from '../lib/icons';
+import { SITE_ORIGIN } from '../lib/ids';
+import { footerAttributionOf, SITE_ATTRIBUTION } from '../components/qual-labels';
+
+interface Props {
+  title: string;
+  description?: string;
+  ogImage?: string;
+  qual?: { id: string; displayName: string } | null;
+  nav?: 'home' | 'practice' | 'review' | 'data' | 'search' | null;
+  wide?: boolean;
+  practice?: boolean;
+  noindex?: boolean;
+}
+const { title, description = '国家試験の過去問を、公式公表資料から転記し原本と照合したデータで演習できる無料サイト。', qual = null, nav = null, practice = false, noindex = false, wide = false } = Astro.props;
+// v4: pages inside a qualification share that qualification's OG image unless they pass their own
+const ogImage = Astro.props.ogImage || ogImageFor(qual?.id);
+const canonical = new URL(Astro.url.pathname, SITE_ORIGIN).href;
+// header qualification switch; a data-layer failure must not take the page (or the 404) down
+const quals = await publishedQuals(envOf(Astro)).catch(() => []);
+// The portal is itself the qualification picker: its header carries the About link instead of the switch.
+const isPortal = !qual && Astro.url.pathname === '/';
+// footer attribution: inside a qualification, that qualification's authority/license (full registry
+// looked up from the already-fetched list); elsewhere authority-neutral copy
+const footerNote = qual ? footerAttributionOf(quals.find((q) => q.id === qual.id) ?? qual) : SITE_ATTRIBUTION;
+const navItems = qual ? [
+  { k: 'home', href: `/${qual.id}/`, label: 'ホーム', icon: NAV_ICON.home },
+  { k: 'practice', href: `/${qual.id}/sessions/`, label: '演習', icon: NAV_ICON.practice },
+  { k: 'review', href: `/${qual.id}/review/`, label: '復習', icon: NAV_ICON.review },
+  { k: 'search', href: `/${qual.id}/search/`, label: '探す', icon: NAV_ICON.search },
+] : [];
+---
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+{/* motion: cross-document View Transition opt-in, inline and BEFORE the theme pre-paint script — a style pass forced by that script before the stylesheet arrives otherwise makes Chromium skip the transition (~50% of navigations measured). Same rule as styles/motion.css. */}
+<style is:inline>@media (prefers-reduced-motion: no-preference){@view-transition{navigation:auto}}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{title}</title>
+<meta name="description" content={description}>
+<link rel="canonical" href={canonical}>
+{noindex && <meta name="robots" content="noindex">}
+<meta name="theme-color" content="#EEF1F4">
+{/* themes: pre-paint. Sets data-theme / data-scheme (+ theme-color) before the first paint so no
+    theme or scheme ever flashes. Mirrors client/theme.ts (key, values, THEME_COLORS). Storage blocked
+    → glass + OS scheme; no JS → CSS default :root = glass light. Only 'calm' is honoured as a stored
+    theme: anything else (incl. the retired Glass Max) → glass, stored scheme kept. */}
+<script is:inline>(function(){var d=document.documentElement;d.classList.add('js');var t='glass',s='auto',r='light';try{var p=JSON.parse(localStorage.getItem('gashin-theme')||'null');if(p&&p.theme==='calm')t='calm';if(p&&(p.scheme==='light'||p.scheme==='dark'))s=p.scheme}catch(e){}try{r=s==='auto'?(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'):s}catch(e){}d.setAttribute('data-theme',t);d.setAttribute('data-scheme',r);d.setAttribute('data-scheme-pref',s);var c={'glass-light':'#EEF1F4','glass-dark':'#121821','calm-light':'#F3F4F6','calm-dark':'#1A1C1F'}[t+'-'+r],m=document.querySelector('meta[name="theme-color"]');if(m&&c)m.setAttribute('content',c)})()</script>
+<link rel="icon" href={BRAND_ICON.faviconIco} sizes="16x16 32x32 48x48">
+<link rel="icon" href={BRAND_ICON.favicon} type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href={BRAND_ICON.appleTouch} sizes="180x180">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="臥薪嘗胆">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="臥薪嘗胆">
+<meta property="og:title" content={title}>
+<meta property="og:description" content={description}>
+<meta property="og:url" content={canonical}>
+<meta property="og:image" content={new URL(ogImage, SITE_ORIGIN).href}>
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+</head>
+<body class:list={[{ practice }, { wide }]} data-qual={qual?.id}>
+{!practice && (
+<header class="site-header" data-glass="bar">
+  <div class="wrap">
+    <a class="brand-lockup" href="/" aria-label="臥薪嘗胆 トップへ"><img class="brand-mark" src={BRAND_ICON.mark} alt="" width="40" height="40"><span class="brand-text"><span class="brand-name">臥薪嘗胆</span><span class="brand-sub">GASHIN SHOTAN</span></span></a>
+    {isPortal && <a class="header-link" href="/about/">このサイトについて</a>}
+    {qual && (
+      <nav class="pc-nav" aria-label="メイン">
+        {navItems.map((n) => <a href={n.href} aria-current={nav === n.k ? 'page' : undefined}>{n.label}{n.k === 'review' && <span class="nav-badge" data-nav-badge hidden></span>}</a>)}
+      </nav>
+    )}
+    {!isPortal && <details class="qual-switch">
+      <summary aria-label={qual ? `資格を切り替える（現在: ${qual.displayName}）` : '資格を選ぶ'}>{qual ? <Fragment>{qual.displayName}<span class="qs-hint">切替</span></Fragment> : <Fragment>資格を選ぶ<span class="qs-hint">一覧</span></Fragment>}</summary>
+      <ul>{quals.map((q) => <li><a href={`/${q.id}/`} aria-current={qual?.id === q.id ? "true" : undefined}>{q.displayName}</a></li>)}</ul>
+    </details>}
+  </div>
+</header>
+)}
+{qual && !practice && <NavBadgePaint qual={qual.id} />}
+<slot name="top" />
+<main>
+  <div class="wrap">
+    <slot />
+  </div>
+</main>
+{!practice && (
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="footer-brand">
+      <img class="footer-mark" src={BRAND_ICON.mark} alt="" width="32" height="32" loading="lazy" decoding="async">
+      <div class="footer-brand-text">
+        <p class="footer-name">臥薪嘗胆</p>
+        <p class="footer-copy">国家試験の公式過去問を、原本と照合して演習できる — SLOPHILIA のコンテンツです。</p>
+      </div>
+    </div>
+    <p class="footer-family"><span class="footer-lockup">A SLOPHILIA PROJECT</span><a href="https://slophilia.com">SLOPHILIA（ポータル）</a></p>
+    <p>{footerNote}</p>
+    <p><a href="/about/">このサイトについて（出典・検証方針・免責）</a></p>
+    <p>臥薪嘗胆 — gashin.slophilia.com</p>
+    <div class="theme-switch js-only" data-theme-switch>
+      <div class="ts-group" role="group" aria-labelledby="ts-theme-l"><span class="ts-label" id="ts-theme-l">テーマ</span><span class="ts-seg"><button type="button" data-set-theme="glass" aria-pressed="false">ガラス</button><button type="button" data-set-theme="calm" aria-pressed="false">Calm</button></span></div>
+      <div class="ts-group" role="group" aria-labelledby="ts-scheme-l"><span class="ts-label" id="ts-scheme-l">明暗</span><span class="ts-seg"><button type="button" data-set-scheme="auto" aria-pressed="false">自動</button><button type="button" data-set-scheme="light" aria-pressed="false">ライト</button><button type="button" data-set-scheme="dark" aria-pressed="false">ダーク</button></span></div>
+    </div>
+  </div>
+</footer>
+)}
+{qual && !practice && (
+  <nav class="bottom-nav" aria-label="メイン" data-glass="capsule">
+    {navItems.map((n) => <a href={n.href} aria-current={nav === n.k ? 'page' : undefined}><span class="ni" aria-hidden="true" set:html={n.icon}></span>{n.label}{n.k === 'review' && <span class="nav-badge" data-nav-badge hidden></span>}</a>)}
+  </nav>
+)}
+{qual && !practice && <NavBadgePaint qual={qual.id} />}
+<script>
+  // themes: switcher wiring and OS-scheme following while "auto". Practice pages have no
+  // switcher; still runs.
+  import { initTheme } from '../client/theme';
+  initTheme();
+</script>
+<script>
+  // motion layer: entrances, disclosure tween, press/tilt highlight, practice feedback (client/motion.ts)
+  import { initMotion } from '../client/motion';
+  initMotion();
+</script>
+<script>
+  // Glass flagship motion (client/motion-glass.ts): lazy chunk, fetched only while theme is not calm
+  // (at load, or when the user switches — theme.ts dispatches gashin:themechange; no reload)
+  const loadMotionGlass = () => {
+    if (document.documentElement.dataset.theme !== 'calm') import('../client/motion-glass').then((m) => m.initMotionGlass()).catch(() => {});
+  };
+  loadMotionGlass();
+  document.addEventListener('gashin:themechange', loadMotionGlass);
+</script>
+<script>
+  import { initLightbox } from '../client/lightbox';
+  import { initExprTheme } from '../client/expressions';
+  import { wireShareCopy } from '../lib/share';
+  initLightbox();
+  initExprTheme();
+  wireShareCopy();
+  // V4.2 liquid glass: only fetched where it can do something — Chromium (rim refraction) or a
+  // fine pointer with motion allowed (rim light). Everyone else keeps the plain CSS glass.
+  {
+    const mm = (q: string) => matchMedia(q).matches;
+    const chromium = ((navigator as Navigator & { userAgentData?: { brands?: { brand: string }[] } }).userAgentData?.brands || []).some((b) => b.brand === 'Chromium');
+    const pointer = mm('(hover: hover) and (pointer: fine)') && !mm('(prefers-reduced-motion: reduce)');
+    if ((chromium || pointer) && (document.querySelector('[data-glass]') || document.body.classList.contains('practice'))) {
+      import('../client/glass').then((m) => m.initGlass()).catch(() => {});
+    }
+  }
+</script>
+<script is:inline>if('serviceWorker' in navigator){addEventListener('load',function(){navigator.serviceWorker.register('/sw.js').catch(function(){})})}</script>
+<script>
+  import { getAll, writeSummary } from '../client/db';
+  // review badge: number of questions whose latest result is incorrect (device-local history).
+  // Also self-heals the localStorage summary mirror on every qualification page.
+  const navQual = document.body.dataset.qual;
+  if (navQual && document.querySelector('[data-nav-badge]')) {
+    getAll(navQual).then((recs) => {
+      const n = writeSummary(navQual, recs).wrong;
+      document.querySelectorAll<HTMLElement>('[data-nav-badge]').forEach((el) => {
+        if (n > 0) {
+          el.textContent = n > 99 ? '99+' : String(n);
+          el.setAttribute('aria-label', `誤答 ${n}問`);
+        }
+        el.hidden = n === 0;
+      });
+    }).catch(() => {});
+  }
+</script>
+</body>
+</html>

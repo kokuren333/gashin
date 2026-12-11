@@ -1,0 +1,245 @@
+{
+  "authority": "厚生労働省",
+  "curriculum": null,
+  "deploymentMode": "A",
+  "displayName": "薬剤師国家試験",
+  "id": "pharmacist",
+  "license": {
+    "attribution_required": true,
+    "commercial_use": "allowed",
+    "modification": "allowed",
+    "notification_required": false,
+    "pdl_url": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0",
+    "permission_required": false,
+    "redistribution": "allowed",
+    "terms_coverage": "厚生労働省ホームページのコンテンツは、特記・権利表記がない限り公共データ利用規約（第1.0版）で利用可（商用可・出典明記・加工時は加工明記）。同ページ別紙（chosakuken/exhibit.html）の適用外リストはシンボルマーク類・労働委員会関係データベース等のみで、国家試験問題は含まれない（2026-12-10 一次資料で確認）。コンテンツ中の第三者権利（図表・写真等）はPDLの対象外で、権利は rights-exceptions と非公表図の取扱いで個別管理する。試験固有の転載条件は問題公開ページに確認されていない（2026-12-09調査・2026-12-10再確認）。",
+    "terms_url": "https://www.mhlw.go.jp/chosakuken/index.html",
+    "third_party_content": "review_required",
+    "verified_at": "2026-12-10",
+    "terms_title": "利用規約・リンク・著作権等",
+    "reproduction": true,
+    "excludedSubjects": [],
+    "notification": {
+      "required": false,
+      "recordedAt": null,
+      "note": null
+    }
+  },
+  "publicationStatus": "published",
+  "rightsExceptionsFile": "config/rights-exceptions/pharmacist.json",
+  "schemaVersion": "2.0",
+  "sessions": [
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111
+  ],
+  "plannedSessions": [
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109,
+    110,
+    111
+  ],
+  "urlSlug": "pharmacist",
+  "shortName": "薬剤師",
+  "sortOrder": 30,
+  "category": "医療系",
+  "licenseRegistryId": "pharmacist",
+  "naming": {
+    "sessionTemplate": "第{n}回",
+    "sessionUnit": "回",
+    "sessionGroupLabel": "年度別",
+    "bookletLabel": "冊子",
+    "blockKind": "区分",
+    "blockLabels": {
+      "hissu": "必須",
+      "riron": "理論",
+      "jissen": "実践"
+    },
+    "blockTitles": {
+      "hissu": "必須問題",
+      "riron": "理論問題",
+      "jissen": "実践問題"
+    }
+  },
+  "structure": {
+    "blocks": [
+      {
+        "id": "hissu",
+        "label": "必須"
+      },
+      {
+        "id": "riron",
+        "label": "理論"
+      },
+      {
+        "id": "jissen",
+        "label": "実践"
+      }
+    ],
+    "curriculumKind": "exam-standard",
+    "curriculumLabel": "出題基準"
+  },
+  "papers": [
+    {
+      "id": "hissu",
+      "label": "必須",
+      "shortLabel": "必須",
+      "order": 1,
+      "numbering": "continuous",
+      "aliases": [
+        "必須",
+        "必",
+        "hissu"
+      ],
+      "subject": null
+    },
+    {
+      "id": "riron",
+      "label": "理論",
+      "shortLabel": "理論",
+      "order": 2,
+      "numbering": "continuous",
+      "aliases": [
+        "理論",
+        "論",
+        "理",
+        "riron"
+      ],
+      "subject": null
+    },
+    {
+      "id": "jissen",
+      "label": "実践",
+      "shortLabel": "実践",
+      "order": 3,
+      "numbering": "continuous",
+      "aliases": [
+        "実践",
+        "実",
+        "jissen"
+      ],
+      "subject": null
+    }
+  ],
+  "attribution": {
+    "sourceTemplate": "出典: {authority}ウェブサイト",
+    "answerSourceLabel": "正答",
+    "questionSourceTemplate": "出典: {session}{exam} {blockCode}問題 {pages}{sourcePdf}／{answerSourceLabel}: {authority}公表の{answerSourceLabel}",
+    "licenseNote": "公共データ利用規約 第1.0版に基づき、転記・レイアウト変更等の加工を行っています"
+  },
+  "compactCode": {
+    "prefix": "薬",
+    "example": {
+      "code": "102実践201",
+      "session": 102,
+      "block": "jissen",
+      "number": 201
+    },
+    "explainTemplate": "「{code}」は第{session}回・{block}問題・{number}番です。「102必須15」のように必須／理論／実践で指定できます。"
+  },
+  "sessionEntries": [
+    {
+      "key": "102",
+      "label": "第102回",
+      "session": 102,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "103",
+      "label": "第103回",
+      "session": 103,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "104",
+      "label": "第104回",
+      "session": 104,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "105",
+      "label": "第105回",
+      "session": 105,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "106",
+      "label": "第106回",
+      "session": 106,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "107",
+      "label": "第107回",
+      "session": 107,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "108",
+      "label": "第108回",
+      "session": 108,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "109",
+      "label": "第109回",
+      "session": 109,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "110",
+      "label": "第110回",
+      "session": 110,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "111",
+      "label": "第111回",
+      "session": 111,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    }
+  ]
+}

@@ -1,0 +1,346 @@
+{
+  "schemaVersion": "2.0",
+  "id": "medical",
+  "displayName": "医師国家試験",
+  "authority": "厚生労働省",
+  "urlSlug": "medical",
+  "publicationStatus": "published",
+  "sessions": [
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119,
+    120
+  ],
+  "plannedSessions": [
+    111,
+    112,
+    113,
+    114,
+    115,
+    116,
+    117,
+    118,
+    119,
+    120
+  ],
+  "curriculum": {
+    "file": "curricula/medical/r6-full.json",
+    "assignmentsFile": "curricula/medical/assignments-full.json",
+    "versionLabel": "令和6年版",
+    "isCurrent": true,
+    "partial": false
+  },
+  "license": {
+    "commercial_use": "allowed",
+    "redistribution": "allowed",
+    "modification": "allowed",
+    "attribution_required": true,
+    "notification_required": false,
+    "permission_required": false,
+    "third_party_content": "review_required",
+    "terms_url": "https://www.mhlw.go.jp/chosakuken/index.html",
+    "pdl_url": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0",
+    "terms_coverage": "厚生労働省ホームページのコンテンツは、特記・権利表記がない限り公共データ利用規約（第1.0版）で利用可（商用可・出典明記・加工時は加工明記）。同ページ別紙（chosakuken/exhibit.html）の適用外リストはシンボルマーク類・労働委員会関係データベース等のみで、国家試験問題は含まれない（2026-12-10 一次資料で確認）。コンテンツ中の第三者権利（図表・写真等）はPDLの対象外で、権利は rights-exceptions と非公表図の取扱いで個別管理する。試験固有の転載条件は問題公開ページに確認されていない（2026-12-09調査・2026-12-10再確認）。",
+    "verified_at": "2026-12-10",
+    "terms_title": "利用規約・リンク・著作権等",
+    "reproduction": true,
+    "excludedSubjects": [],
+    "notification": {
+      "required": false,
+      "recordedAt": null,
+      "note": null
+    }
+  },
+  "rightsExceptionsFile": "config/rights-exceptions/medical.json",
+  "deploymentMode": "A",
+  "shortName": "医師",
+  "sortOrder": 10,
+  "category": "医療系",
+  "licenseRegistryId": "medical",
+  "naming": {
+    "sessionTemplate": "第{n}回",
+    "sessionUnit": "回",
+    "sessionGroupLabel": "年度別",
+    "bookletLabel": "冊子",
+    "blockKind": "ブロック",
+    "blockLabels": {
+      "A": "A",
+      "B": "B",
+      "C": "C",
+      "D": "D",
+      "E": "E",
+      "F": "F",
+      "G": "G",
+      "H": "H",
+      "I": "I"
+    },
+    "blockTitles": {
+      "A": "Aブロック",
+      "B": "Bブロック",
+      "C": "Cブロック",
+      "D": "Dブロック",
+      "E": "Eブロック",
+      "F": "Fブロック",
+      "G": "Gブロック",
+      "H": "Hブロック",
+      "I": "Iブロック"
+    }
+  },
+  "structure": {
+    "blocks": [
+      {
+        "id": "A",
+        "label": "A"
+      },
+      {
+        "id": "B",
+        "label": "B"
+      },
+      {
+        "id": "C",
+        "label": "C"
+      },
+      {
+        "id": "D",
+        "label": "D"
+      },
+      {
+        "id": "E",
+        "label": "E"
+      },
+      {
+        "id": "F",
+        "label": "F"
+      },
+      {
+        "id": "G",
+        "label": "G"
+      },
+      {
+        "id": "H",
+        "label": "H"
+      },
+      {
+        "id": "I",
+        "label": "I"
+      }
+    ],
+    "curriculumKind": "exam-standard",
+    "curriculumLabel": "出題基準"
+  },
+  "papers": [
+    {
+      "id": "A",
+      "label": "A",
+      "shortLabel": "A",
+      "order": 1,
+      "numbering": "restart",
+      "aliases": [
+        "A"
+      ],
+      "subject": null
+    },
+    {
+      "id": "B",
+      "label": "B",
+      "shortLabel": "B",
+      "order": 2,
+      "numbering": "restart",
+      "aliases": [
+        "B"
+      ],
+      "subject": null
+    },
+    {
+      "id": "C",
+      "label": "C",
+      "shortLabel": "C",
+      "order": 3,
+      "numbering": "restart",
+      "aliases": [
+        "C"
+      ],
+      "subject": null
+    },
+    {
+      "id": "D",
+      "label": "D",
+      "shortLabel": "D",
+      "order": 4,
+      "numbering": "restart",
+      "aliases": [
+        "D"
+      ],
+      "subject": null
+    },
+    {
+      "id": "E",
+      "label": "E",
+      "shortLabel": "E",
+      "order": 5,
+      "numbering": "restart",
+      "aliases": [
+        "E"
+      ],
+      "subject": null
+    },
+    {
+      "id": "F",
+      "label": "F",
+      "shortLabel": "F",
+      "order": 6,
+      "numbering": "restart",
+      "aliases": [
+        "F"
+      ],
+      "subject": null
+    },
+    {
+      "id": "G",
+      "label": "G",
+      "shortLabel": "G",
+      "order": 7,
+      "numbering": "restart",
+      "aliases": [
+        "G"
+      ],
+      "subject": null
+    },
+    {
+      "id": "H",
+      "label": "H",
+      "shortLabel": "H",
+      "order": 8,
+      "numbering": "restart",
+      "aliases": [
+        "H"
+      ],
+      "subject": null
+    },
+    {
+      "id": "I",
+      "label": "I",
+      "shortLabel": "I",
+      "order": 9,
+      "numbering": "restart",
+      "aliases": [
+        "I"
+      ],
+      "subject": null
+    }
+  ],
+  "attribution": {
+    "sourceTemplate": "出典: {authority}ウェブサイト",
+    "answerSourceLabel": "正答",
+    "questionSourceTemplate": "出典: {session}{exam} {blockCode}問題 {pages}{sourcePdf}／{answerSourceLabel}: {authority}公表の{answerSourceLabel}",
+    "licenseNote": "公共データ利用規約 第1.0版に基づき、転記・レイアウト変更等の加工を行っています"
+  },
+  "compactCode": {
+    "prefix": "医",
+    "example": {
+      "code": "120B47",
+      "session": 120,
+      "block": "B",
+      "number": 47
+    },
+    "explainTemplate": "「{code}」は第{session}回・{block}問題・{number}番です。A／B／C／Dの冊子記号と番号で指定します。"
+  },
+  "sessionEntries": [
+    {
+      "key": "111",
+      "label": "第111回",
+      "session": 111,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "112",
+      "label": "第112回",
+      "session": 112,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "113",
+      "label": "第113回",
+      "session": 113,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "114",
+      "label": "第114回",
+      "session": 114,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "115",
+      "label": "第115回",
+      "session": 115,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "116",
+      "label": "第116回",
+      "session": 116,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "117",
+      "label": "第117回",
+      "session": 117,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "118",
+      "label": "第118回",
+      "session": 118,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "119",
+      "label": "第119回",
+      "session": 119,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "120",
+      "label": "第120回",
+      "session": 120,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    }
+  ]
+}

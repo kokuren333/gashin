@@ -1,0 +1,224 @@
+/* === motion layer (motion track 2026-12-11) =====================================================
+   「無機質なリキッドグラス」: motion = physical glass — spring settle, specular sweep, subtle scale.
+   Fast and quiet, never bouncy-cute. ALL motion CSS lives in this file (JS: client/motion.ts).
+
+   Rules of the layer
+   - transform-family (translate / scale / rotate / transform) + opacity (+ paint-only background
+     position of decorative pseudo layers) only → zero layout shift. Exception by design: the
+     disclosure height tween in motion.ts (the revealed content itself is the layout change).
+   - Animations use the INDIVIDUAL transform properties (translate / scale / rotate) so they never
+     fight the existing `transform` press/hover rules in global.css, and `backwards` fill so nothing
+     is held after the animation ends (press scale / hover tilt keep working).
+   - Nothing is hidden without JS: every initial hidden state is either the from-keyframe of a
+     running CSS animation under html.js (ends visible on its own, even if motion.ts never loads)
+     or `.m-defer`, which only motion.ts adds (to below-the-fold elements, so never on screen).
+   - Everything is inside (prefers-reduced-motion: no-preference); the kill switch at the bottom
+     repeats global.css' blanket reduce rule for this file, and html[data-motion="off"] disables
+     the whole layer (motion.ts reads it too).
+   - Themes: html[data-theme="calm"] = restrained (fades only: no tilt / idle / pop / shake / sweep /
+     morph). data-theme absent (pre-themes) = glass. Colours come only from theme tokens
+     (--pointer-glow*, which calm sets to transparent) — never hardcoded here.
+
+   Tuning: every number below is a token in the :root block. Disable all motion:
+   <html data-motion="off"> (or set --motion-scale: 0 to make every duration ~instant). */
+
+:root {
+  /* easing */
+  --motion-ease: cubic-bezier(.2, .7, .2, 1);            /* = --ease: decelerate, glass settling */
+  --motion-ease-in: cubic-bezier(.4, 0, 1, 1);
+  --motion-spring: cubic-bezier(.3, 1.28, .6, 1);        /* fallback: ~4% overshoot, no wobble */
+  /* durations (multiply by --motion-scale to slow down / speed up everything at once) */
+  --motion-scale: 1;
+  --motion-micro: calc(160ms * var(--motion-scale));     /* micro 120–200 */
+  --motion-dur: calc(300ms * var(--motion-scale));       /* transitions 240–360 */
+  --motion-enter: calc(320ms * var(--motion-scale));     /* entrance per item */
+  --motion-stagger: calc(32ms * var(--motion-scale));    /* per item; capped at 5 → ≤ 480ms total */
+  --motion-idle: 7.2s;                                   /* hero KUMA breath period */
+  --motion-shimmer: 11s;                                 /* hero glass shimmer period */
+  /* amplitudes */
+  --motion-rise: 10px;
+  --motion-slide: 14px;                                  /* question-to-question (≤ .wrap padding) */
+  --motion-tilt: 2deg;                                   /* hover tilt max (fine pointer only) */
+  --motion-lift: -2px;
+  --motion-enter-name: m-enter;                          /* calm swaps in m-fade */
+}
+/* physical spring where linear() is supported: settles with one small overshoot */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --motion-spring: linear(0, .22 7%, .56 16%, .84 27%, 1.005 38%, 1.04 46%, 1.03 55%, 1.008 66%, .998 80%, 1); }
+}
+:root[data-theme="calm"] { --motion-enter-name: m-fade; --motion-tilt: 0deg; --motion-lift: 0px; }
+
+@keyframes m-enter { from { opacity: 0; translate: 0 var(--motion-rise); scale: .985; } }
+@keyframes m-fade { from { opacity: 0; } }
+@keyframes m-rise { from { opacity: 0; translate: 0 8px; } }
+@keyframes m-q-fwd { from { opacity: 0; translate: var(--motion-slide) 0; } }
+@keyframes m-q-back { from { opacity: 0; translate: calc(-1 * var(--motion-slide)) 0; } }
+@keyframes m-settle { from { opacity: 0; scale: .84; rotate: -6deg; } 60% { opacity: 1; } }
+@keyframes m-swap { from { opacity: .55; scale: .9; rotate: -4deg; } }
+@keyframes m-pop { from { scale: .97; } 45% { scale: 1.022; } }
+@keyframes m-shake { 0%, 100% { translate: 0 0; } 20% { translate: -4px 0; } 40% { translate: 3px 0; } 60% { translate: -2px 0; } 80% { translate: 1px 0; } }
+@keyframes m-sweep { from { translate: -110% 0; opacity: 1; } 80% { opacity: 1; } to { translate: 110% 0; opacity: 0; } }
+@keyframes m-breath { 0%, 100% { translate: 0 0; scale: 1; } 50% { translate: 0 -3px; scale: 1.012; } }
+@keyframes m-shimmer { 0% { translate: -120% 0; } 16%, 100% { translate: 120% 0; } }
+@keyframes m-tick { from { opacity: 0; translate: 0 5px; } }
+@keyframes m-busy { from { opacity: 1; } to { opacity: .7; } }
+@keyframes m-hdr-sheen { from { background-position: 100% 0; } to { background-position: 0% 0; } }
+
+@media (prefers-reduced-motion: no-preference) {
+/* Selectors are written flat (no CSS nesting) so iOS < 17.2 still gets the layer.
+   Prefix html:not([data-motion="off"]) = the layer's master switch. */
+
+/* ---------- 1. page transitions: cross-document View Transitions ----------
+   Unsupported browsers (Firefox, older Safari) simply navigate instantly. Named elements morph
+   between pages; everything else cross-fades with a short rise. */
+html:not([data-motion="off"]) .site-header { view-transition-name: m-header; }
+html:not([data-motion="off"]) :is(.brand-lockup, .pr-brand) { view-transition-name: m-brand; }
+html:not([data-motion="off"]) .bottom-nav { view-transition-name: m-bottom-nav; }
+/* bottom-nav / pc-nav active indicator slides between items: the current pill morphs from the
+   old page's position to the new page's position (cross-document) */
+html:not([data-motion="off"]) .bottom-nav a[aria-current="page"] { view-transition-name: m-nav-pill; }
+html:not([data-motion="off"]) .pc-nav a[aria-current="page"] { view-transition-name: m-pc-nav-pill; }
+html:not([data-motion="off"]) :is(.kuma-portal, .kuma-hero) { view-transition-name: m-kuma; }
+
+@view-transition { navigation: auto; }
+::view-transition-group(*) { animation-duration: var(--motion-dur); animation-timing-function: var(--motion-ease); }
+::view-transition-old(root) { animation: calc(160ms * var(--motion-scale)) var(--motion-ease-in) both m-vt-out; }
+::view-transition-new(root) { animation: calc(280ms * var(--motion-scale)) var(--motion-ease) 40ms both m-vt-in; }
+::view-transition-group(m-kuma), ::view-transition-group(m-nav-pill), ::view-transition-group(m-pc-nav-pill) { animation-timing-function: var(--motion-spring); animation-duration: calc(360ms * var(--motion-scale)); }
+html[data-theme="calm"]::view-transition-new(root) { animation-name: m-fade; }
+
+/* ---------- 2. entrances (portal / qualification / lists) ----------
+   CSS-only from first paint (html.js is set pre-paint); `backwards` fill → ends visible by itself.
+   Total ≤ 480ms: 320ms + at most 5 × 32ms stagger. Pointer events are live throughout. */
+html.js:not([data-motion="off"]) :is(.portal-copy, .portal-lead, .portal-top .stat-chips > li, .page-top .eyebrow, .page-top .page-title,
+  .hero, .prog-card, .qual-tiles > .tile, .tiles > .tile, .rows > li, .card-grid > *, .note-card,
+  .code-search, .empty, .sum-list > li) {
+  animation: var(--motion-enter-name) var(--motion-enter) var(--motion-ease) backwards;
+  animation-delay: calc(min(var(--m-i, var(--m-n, 0)), 5) * var(--motion-stagger));
+}
+/* long lists: only the first 12 animate on their own; later items only via motion.ts (.m-in) */
+html.js:not([data-motion="off"]) :is(.rows, .tiles, .qual-tiles, .card-grid, .sum-list) > :nth-child(n+13):not(.m-in, .m-defer) { animation: none; }
+/* stagger index per container */
+:is(.qual-tiles, .tiles, .rows, .card-grid, .stat-chips, .sum-list) > :nth-child(2) { --m-n: 1; }
+:is(.qual-tiles, .tiles, .rows, .card-grid, .stat-chips, .sum-list) > :nth-child(3) { --m-n: 2; }
+:is(.qual-tiles, .tiles, .rows, .card-grid, .stat-chips, .sum-list) > :nth-child(4) { --m-n: 3; }
+:is(.qual-tiles, .tiles, .rows, .card-grid, .stat-chips, .sum-list) > :nth-child(5) { --m-n: 4; }
+:is(.qual-tiles, .tiles, .rows, .card-grid, .stat-chips, .sum-list) > :nth-child(n+6) { --m-n: 5; }
+.portal-lead, .page-top .page-title { --m-n: 1; }
+.prog-card { --m-n: 2; }
+/* below the fold (motion.ts only): parked at the from-keyframe while off-screen, released by IO */
+html:not([data-motion="off"]) :is(.m-defer, .m-in) {
+  animation: var(--motion-enter-name) var(--motion-enter) var(--motion-ease) backwards;
+  animation-delay: calc(min(var(--m-i, 0), 5) * var(--motion-stagger));
+}
+html:not([data-motion="off"]) .m-defer { animation-play-state: paused !important; }
+
+/* hero KUMA (portal + qualification hero): idle breath on the stand, glass shimmer on the card */
+html:not([data-motion="off"]) :is(.portal-top, .hero) .kuma-stand { animation: m-breath var(--motion-idle) ease-in-out .6s infinite; }
+html:not([data-motion="off"]) .hero { overflow: clip; isolation: isolate; }
+html:not([data-motion="off"]) .hero::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(105deg, transparent 32%, var(--pointer-glow-mid) 46%, var(--pointer-glow) 50%, var(--pointer-glow-mid) 54%, transparent 68%);
+  opacity: .55; translate: -120% 0;
+  animation: m-shimmer var(--motion-shimmer) var(--motion-ease) 1.2s infinite;
+}
+/* expression change on an already-visible KUMA (hero state repaint): motion.ts adds .m-swap */
+html:not([data-motion="off"]) .kuma.m-swap { animation: m-swap var(--motion-dur) var(--motion-spring); }
+
+/* ---------- 3. micro-interactions ---------- */
+/* glass highlight: a specular pool on tiles / list rows that follows the pointer (fine-pointer
+   hover) and jumps to the press point on press (all pointer types; --m-px/--m-py from motion.ts).
+   It sits under the content (z-index −1 in the element's own stacking context). */
+html:not([data-motion="off"]) .rows > li { position: relative; }
+html:not([data-motion="off"]) :is(a.tile, .rows > li) { isolation: isolate; }
+html:not([data-motion="off"]) :is(a.tile, .rows > li:has(> a.row-main, > a.rv-row))::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(220px circle at var(--m-px, 50%) var(--m-py, 0%), var(--pointer-glow), var(--pointer-glow-mid) 45%, transparent 72%);
+  opacity: 0; transition: opacity var(--motion-dur) var(--motion-ease);
+}
+html:not([data-motion="off"]) :is(a.tile, .rows > li:has(> a.row-main, > a.rv-row)):active::after { opacity: 1; transition-duration: 60ms; }
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-motion="off"]) :is(a.tile, .rows > li:has(> a.row-main, > a.rv-row)):hover::after { opacity: .6; }
+  /* hover lift + subtle tilt toward the pointer (--m-rx/--m-ry ≤ --motion-tilt, set by motion.ts).
+     :not(:active) leaves global.css' press scale in charge while pressed. */
+  html:not([data-motion="off"]) a.tile:hover:not(:active) {
+    transform: perspective(900px) rotateX(var(--m-rx, 0deg)) rotateY(var(--m-ry, 0deg)) translateY(var(--motion-lift));
+  }
+  html:not([data-motion="off"]) .rows > li:has(> a.row-main, > a.rv-row):hover:not(:active) { transform: translateY(var(--motion-lift)); }
+}
+
+/* header specular: a soft light band travels across the glass bar with scroll position.
+   Scroll-driven animation where supported; elsewhere motion.ts sets --m-scroll (rAF-throttled). */
+html:not([data-motion="off"]) .site-header::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(100deg, transparent 38%, var(--pointer-glow-mid) 50%, transparent 62%) no-repeat;
+  background-size: 300% 100%;
+  background-position: calc(100% - var(--m-scroll, 0) * 100%) 0;
+}
+@supports (animation-timeline: scroll()) {
+  html:not([data-motion="off"]) .site-header::after { animation: m-hdr-sheen linear both; animation-timeline: scroll(root); animation-range: 0 1400px; }
+}
+
+/* ---------- 4. practice flow ---------- */
+/* question → question: direction-aware slide + fade (runner sets data-motion-dir on the host;
+   first render / retry = "none" → no animation, so the server-rendered question never flickers) */
+html:not([data-motion="off"]) [data-motion-dir="fwd"] > .pr-body { animation: m-q-fwd var(--motion-dur) var(--motion-ease) backwards; }
+html:not([data-motion="off"]) [data-motion-dir="back"] > .pr-body { animation: m-q-back var(--motion-dur) var(--motion-ease) backwards; }
+/* result panel + KUMA reaction (a fresh image per grading = the expression swap): spring settle */
+html:not([data-motion="off"]) .pr-result { animation: m-rise var(--motion-dur) var(--motion-ease) backwards; }
+html:not([data-motion="off"]) :is(.pr-result .kuma-stand-result, .sum-head .kuma-stand) { animation: m-settle calc(440ms * var(--motion-scale)) var(--motion-spring) 60ms backwards; }
+html:not([data-motion="off"]) .res-status .sym { display: inline-block; animation: m-pop var(--motion-dur) var(--motion-spring) 80ms backwards; }
+html:not([data-motion="off"]) .pr-result .chip-fire { animation: m-pop var(--motion-dur) var(--motion-spring) 200ms backwards; }
+/* explanation: panel rises, key points stagger in (≤ 4 steps) */
+html:not([data-motion="off"]) .panel-ai { animation: m-rise var(--motion-dur) var(--motion-ease) backwards; }
+html:not([data-motion="off"]) .expl-take > li { animation: m-rise var(--motion-dur) var(--motion-ease) backwards; animation-delay: calc(120ms + min(var(--m-k, 0), 4) * 50ms); }
+.expl-take > li:nth-child(2) { --m-k: 1; }
+.expl-take > li:nth-child(3) { --m-k: 2; }
+.expl-take > li:nth-child(4) { --m-k: 3; }
+.expl-take > li:nth-child(n+5) { --m-k: 4; }
+/* answer feedback (classes from motion.ts on grading): correct = spring pop + specular sweep;
+   wrong = muted 2-cycle shake, then the correct one is highlighted with the sweep */
+html:not([data-motion="off"]) .opt.m-fb-pop { animation: m-pop calc(360ms * var(--motion-scale)) var(--motion-spring); }
+html:not([data-motion="off"]) .opt.m-fb-shake { animation: m-shake calc(340ms * var(--motion-scale)) var(--motion-ease); }
+html:not([data-motion="off"]) .opt.m-fb-sweep { overflow: clip; isolation: isolate; }
+html:not([data-motion="off"]) .opt.m-fb-sweep::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(105deg, transparent 30%, var(--pointer-glow) 50%, transparent 70%);
+  translate: 110% 0; opacity: 0;
+  animation: m-sweep calc(620ms * var(--motion-scale)) var(--motion-ease) var(--m-sweep-delay, 60ms) backwards;
+}
+.opts:has(.m-fb-shake) .m-fb-sweep { --m-sweep-delay: 240ms; }
+/* progress counter (n/m) ticks to the new value; the bar is tweened by motion.ts (scaleX) */
+html:not([data-motion="off"]) .pr-pos.m-tick { animation: m-tick var(--motion-micro) var(--motion-ease); }
+/* session result */
+html:not([data-motion="off"]) .summary { animation: m-rise var(--motion-dur) var(--motion-ease) backwards; }
+/* share image: busy while generating (never blocks the page), pop on completion */
+html:not([data-motion="off"]) .btn[aria-busy="true"] { cursor: progress; animation: m-busy .6s ease-in-out infinite alternate; }
+html:not([data-motion="off"]) .btn[data-motion-done] { animation: m-pop calc(360ms * var(--motion-scale)) var(--motion-spring); }
+
+/* ---------- 5. calm: restraint (fades only — no morph / tilt / idle / pop / shake / sweep) ---------- */
+html[data-theme="calm"] :is(.site-header, .brand-lockup, .pr-brand, .bottom-nav, .bottom-nav a, .pc-nav a, .kuma-portal, .kuma-hero) { view-transition-name: none; }
+html[data-theme="calm"] :is(.portal-top, .hero) .kuma-stand { animation: none; }
+html[data-theme="calm"] :is(.hero, .site-header, a.tile, .rows > li:has(> a.row-main, > a.rv-row))::after { content: none; animation: none; }
+html[data-theme="calm"] a.tile:hover:not(:active), html[data-theme="calm"] .rows > li:has(> a.row-main, > a.rv-row):hover:not(:active) { transform: none; }
+html[data-theme="calm"] :is([data-motion-dir="fwd"], [data-motion-dir="back"]) > .pr-body,
+html[data-theme="calm"] :is(.pr-result, .panel-ai, .expl-take > li, .summary, .pr-pos.m-tick),
+html[data-theme="calm"] :is(.pr-result .kuma-stand-result, .sum-head .kuma-stand, .kuma.m-swap) { animation-name: m-fade; animation-timing-function: var(--motion-ease); }
+html[data-theme="calm"] :is(.opt.m-fb-pop, .opt.m-fb-shake, .res-status .sym, .pr-result .chip-fire, .btn[data-motion-done]) { animation: none; }
+html[data-theme="calm"] .opt.m-fb-sweep::after { content: none; }
+
+} /* end prefers-reduced-motion: no-preference */
+@keyframes m-vt-out { to { opacity: 0; } }
+@keyframes m-vt-in { from { opacity: 0; translate: 0 6px; } }
+
+/* ---------- safety nets ---------- */
+/* reduced motion: nothing moves, states are instant (global.css has the blanket rule; repeated here
+   so this file stays correct on its own after merges) */
+@media (prefers-reduced-motion: reduce) {
+  .m-defer, .m-in, .m-fb-pop, .m-fb-shake, .m-fb-sweep, .m-swap, .m-tick, .btn[aria-busy], .btn[data-motion-done],
+  .m-fb-sweep::after, .hero::after, .site-header::after, a.tile::after { animation: none !important; transition: none !important; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+html[data-motion="off"] .m-defer { animation: none !important; }
+/* printing never waits on an IntersectionObserver */
+@media print { .m-defer { animation: none !important; opacity: 1 !important; } }

@@ -1,0 +1,86 @@
+---
+import Base from '../../../../layouts/Base.astro';
+import { challenges, registry, publishedSessions, sessionQuestions, sessionStimuli } from '../../../../lib/site';
+import { brandExpr, ogImageFor } from '../../../../lib/assets';
+import { envOf, notFound } from '../../../../lib/page';
+import { challengeEnabled } from '../../../../lib/env';
+import { parseQid, questionPath, challengePath, questionCodePrefixed } from '../../../../lib/ids';
+import { sessionLabelOf } from '../../../../components/qual-labels';
+import type { PublicQuestion, Stimulus } from '../../../../lib/types';
+const env = envOf(Astro);
+// staging-only (Ren 2026-12-11): production challenge URLs are 404, same as unknown sets
+if (!challengeEnabled(env)) return notFound(Astro);
+const { setId, v } = Astro.params;
+const vm = /^v([0-9]+)$/.exec(v || '');
+const c = vm ? (await challenges(env)).find((x) => x.setId === setId && x.version === Number(vm[1])) : undefined;
+if (!c) return notFound(Astro);
+// rights/publication gate applies to challenges too: the set's qualification must be public
+const reg = await registry(env, c.qualificationId);
+if (!reg) return notFound(Astro);
+const pubSessions = new Set((await publishedSessions(env, c.qualificationId)).map((s) => s.session));
+// load each needed session bundle once (in parallel), then resolve in set order
+const needed = [...new Set(c.questionIds.map((id) => { try { return parseQid(id).session; } catch { return -1; } }))].filter((s) => pubSessions.has(s));
+const bundles = new Map(await Promise.all(needed.map(async (s) => [s, { qs: await sessionQuestions(env, c.qualificationId, s), st: await sessionStimuli(env, c.qualificationId, s) }] as const)));
+const questions: PublicQuestion[] = [];
+const stimuli: Record<string, Stimulus> = {};
+let retired = false;
+for (const id of c.questionIds) {
+  let s = -1;
+  try { s = parseQid(id).session; } catch { /* malformed id -> retired */ }
+  const b = bundles.get(s);
+  const q = b?.qs.find((x) => x.id === id);
+  if (!b || !q) { retired = true; break; }
+  questions.push(q);
+  if (q.stimulusId) stimuli[q.stimulusId] = b.st[q.stimulusId];
+}
+const path = challengePath(c.setId, c.version);
+const data = JSON.stringify({ questions, stimuli, challenge: { setId: c.setId, version: c.version, title: c.title, path }, qual: reg.id, qualName: reg.displayName, hasCurriculum: !!reg.curriculum }).replace(/</g, '\\u003c');
+---
+<Base title={`${c.title}｜臥薪嘗胆`} description={`${c.title}（全${c.questionIds.length}問）。同じURLで誰でも同じ問題に挑戦できます。`} ogImage={ogImageFor(reg.id)} qual={reg} practice>
+  <div id="runner" data-host-kind="challenge">
+    {retired ? (
+      <section class="summary empty">
+        <img class="kuma kuma-empty" src={brandExpr('normal')} alt="薪KUMA" width="120" height="120">
+        <h1 class="h1">このチャレンジは終了しました</h1>
+        <p><a href="/">トップへ</a></p>
+      </section>
+    ) : (
+      <section class="summary" data-intro>
+        <p class="meta"><a href={`/${reg.id}/`}>{reg.displayName}</a></p>
+        <h1 class="h1">{c.title}</h1>
+        <p>全{c.questionIds.length}問。1問ずつ解答すると、その場で正誤がわかります。最後に結果をまとめて表示し、結果を共有できます。</p>
+        <p class="meta">このURL（版 v{c.version}）では、いつでも誰でも同じ問題に挑戦できます。</p>
+        <p class="row-actions"><button type="button" class="btn btn-primary btn-cta" data-challenge-start>挑戦する</button><button type="button" class="btn btn-ghost" data-challenge-resume hidden>続きから</button></p>
+        <h2 class="h2">出題される問題</h2>
+        <ol>
+          {questions.map((q) => <li><a href={questionPath(q.id)}>{questionCodePrefixed(q.id)}（{sessionLabelOf(reg, q.session)}）</a></li>)}
+        </ol>
+        <noscript><p class="meta">挑戦（解答・判定）にはJavaScriptが必要です。上のリンクから問題文を読むことはできます。</p></noscript>
+      </section>
+    )}
+  </div>
+  {!retired && <script type="application/json" id="ch-data" set:html={data}></script>}
+</Base>
+<script>
+  import { Runner } from '../../../../client/runner';
+  import { newRun, loadRun, saveRun, setAttached } from '../../../../client/run';
+  const el = document.getElementById('ch-data');
+  if (el) {
+    const d = JSON.parse(el.textContent!);
+    const host = document.getElementById('runner')!;
+    const opts = { qual: d.qual, qualName: d.qualName, hostKind: 'challenge' as const, hasCurriculum: d.hasCurriculum, embedded: { questions: d.questions, stimuli: d.stimuli } };
+    const existing = loadRun(d.qual);
+    const mine = existing && existing.challenge && existing.challenge.setId === d.challenge.setId && existing.challenge.version === d.challenge.version ? existing : null;
+    const resumeBtn = host.querySelector<HTMLButtonElement>('[data-challenge-resume]');
+    if (mine && !mine.finishedAt && resumeBtn) resumeBtn.hidden = false;
+    const go = async (run: ReturnType<typeof newRun>) => {
+      saveRun(run); setAttached(run.id);
+      const r = new Runner(host, opts, run);
+      await r.show(run.index);
+    };
+    host.querySelector('[data-challenge-start]')?.addEventListener('click', () => {
+      void go(newRun({ qual: d.qual, kind: 'challenge', mode: 'immediate', title: d.challenge.title, qids: d.questions.map((q: { id: string }) => q.id), challenge: d.challenge, returnPath: d.challenge.path }));
+    });
+    resumeBtn?.addEventListener('click', () => { if (mine) void go(mine); });
+  }
+</script>

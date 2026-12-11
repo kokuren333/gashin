@@ -1,0 +1,15 @@
+---
+// Unknown route, or a qualification / question that is not public (publication + rights gate).
+// V3 look only: existing Base layout and the existing empty-state classes, no new styles.
+import Base from '../layouts/Base.astro';
+import { brandExpr } from '../lib/assets';
+Astro.response.status = 404;
+---
+<Base title="ページが見つかりません｜臥薪嘗胆" description="お探しのページは見つかりませんでした。" noindex wide>
+  <section class="section empty">
+    <img class="kuma-empty" src={brandExpr('surprised')} alt="薪KUMA" width="160" height="160">
+    <h1 class="h1">ページが見つかりません</h1>
+    <p>URLが間違っているか、公開を終了した可能性があります。</p>
+    <p class="row-actions"><a class="btn btn-primary" href="/">トップへ</a><a class="btn btn-ghost" href="/about/">このサイトについて</a></p>
+  </section>
+</Base>

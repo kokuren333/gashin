@@ -1,0 +1,112 @@
+---
+import Base from '../../../layouts/Base.astro';
+import katex from 'katex';
+import { registry, sessionQuestions, sessionStimuli, hasExplanation as questionHasExplanation } from '../../../lib/site';
+import { ogImageFor, BRAND_ICON } from '../../../lib/assets';
+import { envOf, notFound } from '../../../lib/page';
+import { renderQuestion, sourceNote, selectInstruction, inputKind } from '../../../lib/render';
+import { parseQid, questionPath, questionCodePrefixed, SITE_ORIGIN } from '../../../lib/ids';
+import { sessionLabelOf } from '../../../components/qual-labels';
+import { shareGroupHtml } from '../../../lib/share';
+import { ICON } from '../../../lib/icons';
+
+// /{qual}/q/{session}-{block}-{num3}/ -> QID {qual}-{session}-{block}-{num3} (ids.ts is the rule)
+const env = envOf(Astro);
+const { qual, qid: slug } = Astro.params;
+let parsed: ReturnType<typeof parseQid> | null = null;
+try { parsed = parseQid(`${qual}-${slug}`); } catch { /* malformed slug -> 404 */ }
+if (!qual || !parsed || parsed.qual !== qual) return notFound(Astro);
+const session = parsed.session;
+// gate + bundle in parallel: registry() applies the publication + rights gate (null -> 404);
+// sessionQuestions() returns [] for a session that is not public (-> 404 below)
+const [reg, qs] = await Promise.all([registry(env, qual), sessionQuestions(env, qual, session)]);
+if (!reg) return notFound(Astro);
+const i = qs.findIndex((x) => x.id === `${qual}-${slug}`);
+if (i < 0) return notFound(Astro);
+const q = qs[i];
+const [stimulus, hasExplanation] = await Promise.all([
+  q.stimulusId ? sessionStimuli(env, qual, session).then((st) => st[q.stimulusId!] || null) : null,
+  questionHasExplanation(env, qual, q.id),
+]);
+// prev/next stay within the session bundle, in bundle (official) order — as in the static build
+const prev = qs[i - 1]?.id || null, next = qs[i + 1]?.id || null;
+const qualName = reg.displayName;
+const hasCurr = !!reg.curriculum;
+const hasMath = q.content.some((b) => b.type === 'math') || q.options.some((o) => o.blocks.some((b) => b.type === 'math')) || !!stimulus?.blocks.some((b) => b.type === 'math');
+const math = (latex: string, display: boolean) => katex.renderToString(latex, { displayMode: display, throwOnError: false, output: 'html' });
+const body = renderQuestion(q, { stimulus, math });
+const label = questionCodePrefixed(q.id);
+const sessLabel = sessionLabelOf(reg, q.session);
+const title = `${label}（${sessLabel}）｜${qualName}｜臥薪嘗胆`;
+const shareTitle = `${qualName} ${questionCodePrefixed(q.id)}`;
+const url = `${SITE_ORIGIN}${questionPath(q.id)}`;
+const firstPara = q.content.find((b) => b.type === 'paragraph') as { text: string } | undefined;
+const desc = `${sessLabel}${qualName} ${label}。${firstPara ? Array.from(firstPara.text).slice(0, 60).join('') : ''}`;
+const instr = selectInstruction(q);
+const kind = inputKind(q);
+const data = JSON.stringify({ question: q, stimulus }).replace(/</g, '\\u003c');
+// V4: the static shell mirrors the hydrated runner markup (same bars, same heights) so nothing pops in
+// when the runner takes over; JS-only controls carry .js-only and stay out of the no-JS page.
+const bookmarkIcon = ICON.bookmark.replace('<svg ', '<svg width="18" height="18" ');
+const PREV_GLYPH = '\u25C0\uFE0E', NEXT_GLYPH = '\u25B6\uFE0E'; // monochrome text glyphs (no emoji presentation)
+const ctx = JSON.stringify({ qual, qualName, hasCurriculum: hasCurr, qid: q.id, prev, next, hasExplanation });
+---
+<Base title={title} description={desc} ogImage={ogImageFor(qual)} qual={reg} practice>
+  {hasMath && <link rel="stylesheet" href="/vendor/katex/katex.min.css">}
+  <div id="runner" data-host-kind="question" data-ctx={ctx}>
+    <div class="pr-top">
+      <div class="pr-row pr-main-row"><a class="pr-brand" href="/" aria-label="臥薪嘗胆 トップへ"><img src={BRAND_ICON.mark} alt="" width="24" height="24"><span>臥薪嘗胆</span></a><a class="pr-exit" href={`/${qual}/`} title="中断しても、資格トップの「続きから解く」で再開できます">× <span class="js-only">中断</span><span class="nojs-only">{qualName}</span></a><span class="pr-title"><a href={`/${qual}/sessions/#s${q.session}`}>{sessLabel}</a> ＞ <span class="q-code">{label}</span></span></div>
+      <div class="pr-row pr-tools"><span class="pr-spacer"></span>
+        <button type="button" class="icon-btn js-only" data-act="bookmark" aria-pressed="false" disabled><Fragment set:html={bookmarkIcon} /><span class="icon-btn-l">ブックマーク</span></button>
+        <details class="share-pop"><summary class="icon-btn">共有</summary><Fragment set:html={shareGroupHtml({ title: shareTitle, hashtags: ['臥薪嘗胆', qualName], url })} /></details>
+      </div>
+    </div>
+    <div class="pr-body">
+      <Fragment set:html={body} />
+      {instr && <p class="counter">{instr}</p>}
+      <noscript><p class="meta">解答・判定にはJavaScriptが必要です。問題文と選択肢はこのまま読めます。</p></noscript>
+      <Fragment set:html={sourceNote(q, qualName)} />
+    </div>
+    <footer class="pr-foot"><div class="pr-foot-in">
+      {prev ? <a class="btn btn-ghost btn-nav" href={questionPath(prev)} aria-label="前の問題">{PREV_GLYPH}</a> : <span class="btn-nav" aria-hidden="true"></span>}
+      <div class="pr-foot-c"><div class="pr-foot-sub js-only"><button type="button" class="btn btn-foot-sub" disabled>解答だけ見る</button></div><button type="button" class="btn btn-primary btn-cta" disabled>解答する</button></div>
+      {next ? <a class="btn btn-ghost btn-nav" href={questionPath(next)} aria-label="次の問題">{NEXT_GLYPH}</a> : <span class="btn-nav" aria-hidden="true"></span>}
+    </div></footer>
+  </div>
+  <p class="meta qid-line" data-qid-line>問題ID: <span data-qid-text>{q.id}</span> ／ <a data-report href={`https://report.gashin.slophilia.com/?q=${encodeURIComponent(q.id)}`} target="_blank" rel="noopener">誤り・権利に関する報告</a> ／ <a class="qid-family" href="https://slophilia.com">A SLOPHILIA PROJECT</a></p>
+  <script type="application/json" id="q-data" set:html={data}></script>
+</Base>
+<script>
+  import { Runner, makeSingleRun } from '../../../client/runner';
+  import { loadRun, attachedRunId, takeReviewMarker, saveRun } from '../../../client/run';
+  import { getRecord } from '../../../client/db';
+  const host = document.getElementById('runner')!;
+  const ctx = JSON.parse(host.dataset.ctx!);
+  const data = JSON.parse(document.getElementById('q-data')!.textContent!);
+  const stimuli = data.stimulus ? { [data.stimulus.id]: data.stimulus } : {};
+  (async () => {
+    const opts = {
+      qual: ctx.qual, qualName: ctx.qualName, hostKind: 'question' as const, hasCurriculum: ctx.hasCurriculum,
+      embedded: { questions: [data.question], stimuli },
+      single: { qid: ctx.qid, prev: ctx.prev, next: ctx.next, hasExplanation: ctx.hasExplanation },
+    };
+    if (takeReviewMarker(ctx.qid)) {
+      let rec;
+      try { rec = await getRecord(ctx.qual, ctx.qid); } catch { /* */ }
+      const r = new Runner(host, opts, makeSingleRun(ctx.qual, ctx.qid));
+      if (rec && rec.lastResult) r.reviewOf = rec.lastAnswer;
+      await r.show(0);
+      return;
+    }
+    const run = loadRun(ctx.qual);
+    if (run && !run.challenge && attachedRunId() === run.id && run.qids.includes(ctx.qid)) {
+      run.index = run.qids.indexOf(ctx.qid);
+      saveRun(run);
+      const r = new Runner(host, opts, run);
+      if (run.finishedAt && (run.submitted || Object.keys(run.results).length === run.qids.length)) { await r.summary(); return; }
+      await r.show(run.index);
+      return;
+    }
+    await new Runner(host, opts, makeSingleRun(ctx.qual, ctx.qid)).show(0);
+  })();
+</script>

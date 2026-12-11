@@ -1,0 +1,279 @@
+/* === Glass flagship motion flagship (motion-max lane 2026-12-11) ======================================
+   "Liquid glass without motion is just frosted blur — the motion IS the material."
+   ALL Glass flagship motion CSS lives in this file (JS: client/motion-max.ts). It layers ON TOP of the
+   standard motion layer (styles/motion.css + client/motion.ts, lane A) and never edits it.
+
+   Scoping (zero effect elsewhere)
+   - Every selector starts with html:not([data-theme="calm"]) (view-transition pseudos included:
+     they originate from <html>). Calm / default Glass never match. @keyframes are global by CSS
+     rules but are only referenced from scoped rules; they are all prefixed mm-.
+   - JS-driven parts additionally require html[data-mm] (set by motion-max.ts only while it is
+     active) → no-JS keeps the static Glass flagship look byte-identical: every decorative layer here
+     rests at opacity 0 and no static property is overridden without [data-mm].
+   - Everything sits inside (prefers-reduced-motion: no-preference) and behind
+     html:not([data-motion="off"]) (lane A's master switch); a reduce kill switch closes the file.
+
+   Rules of the layer
+   - transform family (translate / scale / rotate / transform) + opacity + filter only. No layout
+     property is animated; the only static additions are position:relative / isolation / transform-
+     origin (no box change) and overflow:clip while a press or sweep is running.
+   - Colours only from tokens (theme tokens or the --mm-* tokens below, which have a dark value).
+     Light layers on chrome sit UNDER the text (z-index −1 in the element's stacking context);
+     dark-scheme alphas are capped so text contrast stays ≥ the readability gates (report §perf).
+
+   Tuning: every number is a token in the first block. */
+
+html:not([data-theme="calm"]) {
+  /* springs: a livelier one than lane A (≈8% overshoot, one small rebound) for the material */
+  --mm-spring: cubic-bezier(.34, 1.56, .64, 1);
+  --mm-spring-soft: var(--motion-spring, cubic-bezier(.3, 1.28, .6, 1));
+  --mm-ease: var(--motion-ease, cubic-bezier(.2, .7, .2, 1));
+  --mm-scale: var(--motion-scale, 1);
+  /* chrome specular (scroll) */
+  --mm-spec: var(--pointer-glow);                 /* band core colour */
+  --mm-spec-mid: var(--pointer-glow-mid);
+  --mm-spec-rest: .32;                            /* band opacity at rest (scroll stopped) */
+  --mm-band-w: 34%;                               /* band width (of the bar) */
+  --mm-spec-travel: .9;                           /* share of the free travel the position uses (JS) */
+  --mm-spec-stretch: .85;                         /* extra scaleX at full scroll speed */
+  --mm-refr-boost: .2;                            /* WebGL canvas brightness boost at full speed */
+  /* press */
+  --mm-press-glow: var(--pointer-glow);
+  --mm-press-glow-filled: rgba(255, 255, 255, .06);   /* band on filled (light-text) buttons */
+  --mm-press-in: calc(110ms * var(--mm-scale));
+  --mm-release: calc(560ms * var(--mm-scale));
+  /* tilt (lane A reads --motion-tilt; Glass flagship raises the cap to 3deg) */
+  --motion-tilt: 3deg;
+  --mm-hover-spec: .55;
+  /* bottom-nav pill */
+  --mm-pill-dur: calc(420ms * var(--mm-scale));
+  /* transitions */
+  --mm-vt-dur: calc(460ms * var(--mm-scale));
+  --mm-q-slide: 28px;
+  --mm-q-blur: 3px;
+  --mm-sweep-dur: calc(760ms * var(--mm-scale));
+  /* feedback */
+  --mm-burst: var(--pointer-glow);
+  --mm-fb-dur: calc(560ms * var(--mm-scale));
+}
+/* dark: light layers are cool and capped (white over a dark face lowers text contrast) */
+html:not([data-theme="calm"])[data-scheme="dark"] {
+  --mm-spec: rgba(170, 200, 255, .11);
+  --mm-spec-mid: rgba(170, 200, 255, .04);
+  --mm-press-glow: rgba(170, 200, 255, .14);
+  --mm-press-glow-filled: rgba(170, 200, 255, .05);
+  --mm-burst: rgba(150, 230, 200, .16);
+  --mm-hover-spec: .7;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  html:not([data-theme="calm"]) {
+    /* physical spring: overshoot ≈8% at 40%, one rebound, settled by 80% */
+    --mm-spring: linear(0, .18 6%, .52 14%, .86 24%, 1.06 34%, 1.08 40%, 1.05 48%, 1.005 60%, .992 70%, 1.002 84%, 1);
+  }
+}
+
+@keyframes mm-vt-out { to { opacity: 0; filter: blur(4px); } } /* no root scale: scaled snapshots exposed a white strip at the right edge (scrollbar width) */
+@keyframes mm-vt-in { from { opacity: 0; filter: blur(6px); } }
+/* flex must never exceed 1 on X: the bars are near-viewport-width, so scaleX>1 pushes the
+   snapshot past the right edge and iOS Safari shows an offset strip there (2026-12-11) */
+@keyframes mm-vt-flex { 0%, 100% { scale: 1 1; } 38% { scale: .994 .965; } 70% { scale: .998 1.006; } }
+@keyframes mm-pill-stretch { 0%, 100% { scale: 1 1; } 42% { scale: 1.24 .88; } 72% { scale: .97 1.03; } }
+@keyframes mm-q-fwd { from { opacity: 0; translate: var(--mm-q-slide) 0; scale: .985; filter: blur(var(--mm-q-blur)); } 55% { filter: blur(0); } }
+@keyframes mm-q-back { from { opacity: 0; translate: calc(-1 * var(--mm-q-slide)) 0; scale: .985; filter: blur(var(--mm-q-blur)); } 55% { filter: blur(0); } }
+@keyframes mm-sweep-fwd { from { translate: 110% 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { translate: -110% 0; opacity: 0; } }
+@keyframes mm-sweep-back { from { translate: -110% 0; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } to { translate: 110% 0; opacity: 0; } }
+@keyframes mm-pop { from { scale: .955; } 34% { scale: 1.035 1.045; } 58% { scale: .993 .99; } 80% { scale: 1.004; } to { scale: 1; } }
+@keyframes mm-flash { from { opacity: 0; scale: .55; } 28% { opacity: 1; } to { opacity: 0; scale: 1.3; } }
+@keyframes mm-burst { from { translate: -110% 0; opacity: 0; } 12% { opacity: 1; } 78% { opacity: 1; } to { translate: 110% 0; opacity: 0; } }
+@keyframes mm-wobble {
+  0%, 100% { scale: 1 1; translate: 0 0; }
+  14% { scale: 1.02 .972; translate: -3px 0; }
+  30% { scale: .987 1.017; translate: 2.4px 0; }
+  47% { scale: 1.009 .991; translate: -1.4px 0; }
+  64% { scale: .996 1.004; translate: .7px 0; }
+  82% { scale: 1.001 .999; translate: -.2px 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+/* Selectors flat (no nesting) for iOS < 17.2, same as motion.css. */
+
+/* ---------- 1. floating chrome: scroll-synced specular + refraction response ----------
+   The band is a narrow ::after (--mm-band-w of the bar, centred) at z-index −1: above the bar's
+   tint and above glassmax.ts' WebGL canvas (the canvas is the first child; ::after paints later
+   in tree order), below the bar's content. motion-max.ts drives it per frame while scrolling —
+   translate (scroll position, led by velocity), scaleX (|velocity| → the band stretches along
+   the motion), opacity (|velocity|) — through ONE paused Web Animation per bar whose keyframe it
+   rewrites (no custom-property writes → no style recalc of the bar's subtree), and lets a spring
+   settle it when scrolling stops.
+   Perf invariant: the band's transformed box ALWAYS stays inside the bar (JS clamps the offset
+   for the current stretch). A layer that pokes out of a backdrop-filtered bar doubled the scroll
+   frame time at 390px CPU×4 (overlap compositing); inside the bar it is free. No overflow clip
+   needed (the header's switcher menu legitimately overflows the bar).
+   Fallback (no pseudo-element Web Animations): the same values via --mm-sx/--mm-si/--mm-ss.
+   On the header this replaces lane A's scroll-position sheen ONLY while motion-max.ts runs. */
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) :is(.site-header, .bottom-nav, .pr-top, .pr-foot)::after {
+  content: ""; position: absolute; inset: 0 auto; left: calc(50% - var(--mm-band-w) / 2); width: var(--mm-band-w);
+  z-index: -1; pointer-events: none; border-radius: 0;
+  background: linear-gradient(100deg, transparent 0%, var(--mm-spec-mid) 30%, var(--mm-spec) 50%, var(--mm-spec-mid) 70%, transparent 100%) no-repeat;
+  background-size: 100% 100%; background-position: 0 0;
+  animation: none;
+  translate: calc(var(--mm-sx, 0) * 100%) 0;
+  scale: calc(1 + var(--mm-ss, 0) * var(--mm-spec-stretch)) 1;
+  opacity: calc(var(--mm-spec-rest) + var(--mm-si, 0) * (1 - var(--mm-spec-rest)));
+}
+/* the bars' own stacking context is already given by backdrop-filter / position+z-index in
+   global.css; isolation makes it explicit for the no-backdrop-filter fallback engines */
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) :is(.bottom-nav, .pr-top, .pr-foot) { isolation: isolate; }
+/* refraction response: while the bar is moving, the WebGL rim (glassmax.ts' documented
+   .gm-canvas) brightens/saturates with speed. motion-max.ts does this with a held Web Animation
+   on the canvas `filter` (cancelled at rest → no filter, zero cost when idle); this rule is the
+   custom-property fallback (.mm-moving only during a burst). No WebGL layer → nothing matches. */
+html:not([data-theme="calm"])[data-mm][data-glassmax]:not([data-motion="off"]) .mm-moving > .gm-canvas {
+  filter: brightness(calc(1 + var(--mm-si, 0) * var(--mm-refr-boost))) saturate(calc(1 + var(--mm-si, 0) * .3));
+}
+/* coordinate with the WebGL layer: it already draws a static top specular line, so the moving
+   band is a little quieter at rest when the canvas is live */
+html:not([data-theme="calm"])[data-glassmax] { --mm-spec-rest: .22; }
+
+/* ---------- 2. press deformation ----------
+   motion-max.ts: pointerdown → .mm-press + --mm-ox/--mm-oy (contact point) + a Web Animation on
+   `scale` (asymmetric squash, capped in px) and on ::before (a highlight band that starts at the
+   contact point and travels to the far edge); release → spring back with overshoot.
+   global.css' uniform :active scale is folded into the squash, so it is neutralised here.
+   Base lists use :where() so the state rules below (hover band, feedback flash) always win. */
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) :where(.btn, a.tile, .rows > li:has(> a.row-main, > a.rv-row), .opt, .bottom-nav a, .key) { position: relative; }
+/* the band needs its own stacking context only while it can be visible (press / hover / pop):
+   at rest nothing changes, so the resting Glass flagship render stays pixel-identical */
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) :is(.mm-press, .opt.m-fb-pop) { isolation: isolate; }
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) a.tile:hover { isolation: isolate; }
+}
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) :where(.btn, a.tile, .rows > li:has(> a.row-main, > a.rv-row), .opt, .bottom-nav a, .key)::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(100deg, transparent 34%, var(--mm-press-glow) 50%, transparent 66%) no-repeat;
+  opacity: 0;
+}
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) .mm-press { transform-origin: var(--mm-ox, 50%) var(--mm-oy, 50%); overflow: clip; }
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) :is(.btn:not(:disabled), .rows > li:has(> a.row-main, > a.rv-row), .opt:not(.is-graded), .bottom-nav a, .key):active { transform: none; }
+/* cards keep their tilt while pressed (fine pointer: lane A's --m-rx/--m-ry; touch: motion-max.ts
+   tilts toward the touch point and clears it on release → global.css' spring transition settles) */
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) a.tile[href]:active {
+  transform: perspective(900px) rotateX(var(--m-rx, 0deg)) rotateY(var(--m-ry, 0deg));
+}
+/* filled faces carry light text ABOVE the band: a much quieter band (white .06 over the light
+   accent fill keeps white text ≥ 5.3:1 at the band's peak; .18 would dip to 4.2:1) */
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) .btn-primary { --mm-press-glow: var(--mm-press-glow-filled); }
+
+/* ---------- 3. bottom-nav indicator: one glass pill that travels with stretch ----------
+   motion-max.ts measures the current item and sets --mm-pill-x/-y/-w/-h on .bottom-nav, then
+   html[data-mm-pill]. The pill is .bottom-nav::before (z-index 0: above the WebGL canvas and the
+   specular band, below the links, which are positioned and come later in tree order). On tap it
+   slides to the target with a scaleX stretch while the page navigates; cross-document, lane A's
+   bar morph carries it. Without JS: the original per-link pill (a[aria-current]) is untouched. */
+html:not([data-theme="calm"])[data-mm-pill]:not([data-motion="off"]) .bottom-nav::before {
+  content: ""; position: absolute; left: 0; top: 0; z-index: 0; pointer-events: none;
+  width: var(--mm-pill-w, 0px); height: var(--mm-pill-h, 0px);
+  translate: var(--mm-pill-x, 0px) var(--mm-pill-y, 0px);
+  border-radius: var(--r-pill);
+  background: var(--surface); background-image: var(--sheen);
+  box-shadow: 0 0 0 1px var(--hairline), 0 2px 8px rgba(var(--shadow-rgb), .10);
+}
+html:not([data-theme="calm"])[data-mm-pill]:not([data-motion="off"]) .bottom-nav a[aria-current="page"] {
+  background: transparent; box-shadow: none; view-transition-name: none;
+}
+
+/* ---------- 4. card tilt with light travel ----------
+   Tilt itself is lane A's (a.tile, fine pointer, cap = --motion-tilt = 3deg here). Glass flagship adds a
+   specular band (the same ::before) that follows the pointer across the face: --mm-hx 0…1. */
+@media (hover: hover) and (pointer: fine) {
+  html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) a.tile:hover::before {
+    opacity: var(--mm-hover-spec);
+    translate: calc((var(--mm-hx, .5) - .5) * 64%) 0;
+    transition: opacity var(--motion-dur, 300ms) var(--mm-ease);
+  }
+}
+
+/* ---------- 5. transitions: glass morphs, it does not fade ----------
+   cross-document View Transitions (lane A names: m-header, m-brand, m-bottom-nav, m-nav-pill,
+   m-pc-nav-pill, m-kuma). Glass flagship: spring timing on the named glass, the bars flex while they
+   move, the nav pill stretches in flight, the hero card morphs too, and the page itself refracts
+   out/in (scale + blur) instead of a flat cross-fade. */
+html:not([data-theme="calm"]):not([data-motion="off"]) .hero { view-transition-name: mm-hero; }
+html:not([data-theme="calm"])::view-transition-group(m-header),
+html:not([data-theme="calm"])::view-transition-group(m-bottom-nav),
+html:not([data-theme="calm"])::view-transition-group(m-brand),
+html:not([data-theme="calm"])::view-transition-group(m-kuma),
+html:not([data-theme="calm"])::view-transition-group(mm-hero),
+html:not([data-theme="calm"])::view-transition-group(m-nav-pill),
+html:not([data-theme="calm"])::view-transition-group(m-pc-nav-pill) {
+  animation-duration: var(--mm-vt-dur); animation-timing-function: var(--mm-spring);
+}
+html:not([data-theme="calm"])::view-transition-image-pair(m-header),
+html:not([data-theme="calm"])::view-transition-image-pair(m-bottom-nav),
+html:not([data-theme="calm"])::view-transition-image-pair(mm-hero) {
+  animation: mm-vt-flex var(--mm-vt-dur) var(--mm-ease);
+}
+html:not([data-theme="calm"])::view-transition-image-pair(m-nav-pill),
+html:not([data-theme="calm"])::view-transition-image-pair(m-pc-nav-pill) {
+  animation: mm-pill-stretch var(--mm-vt-dur) var(--mm-ease);
+}
+html:not([data-theme="calm"])::view-transition-old(root) { animation: calc(200ms * var(--mm-scale)) var(--motion-ease-in, ease-in) both mm-vt-out; }
+html:not([data-theme="calm"])::view-transition-new(root) { animation: calc(340ms * var(--mm-scale)) var(--mm-ease) 40ms both mm-vt-in; }
+
+/* Touch devices (iPhone Safari): cross-document snapshots of the near-full-width
+   backdrop-filter bars (header / bottom-nav / hero) render offset, leaving a strip of the
+   old snapshot at the right edge mid-transition (Ren screenshot 2026-12-11 13:50).
+   Scope down: those bars ride the root cross-fade (fade only, no blur), while the small
+   element morphs (brand / kuma / nav pill) keep moving. */
+@media (pointer: coarse) {
+  html:not([data-theme="calm"]):not([data-motion="off"]) :is(.site-header, .bottom-nav, .hero) { view-transition-name: none; }
+  html:not([data-theme="calm"])::view-transition-old(root) { animation-name: m-vt-out; }
+  html:not([data-theme="calm"])::view-transition-new(root) { animation-name: m-fade; }
+}
+
+/* practice: question → question = the glass panel slides with a refraction blur that clears
+   (replaces lane A's m-q-fwd/back on the same hook), then motion-max.ts runs one shimmer sweep
+   across the question card (.qv.mm-sweep-fwd/back, removed on animationend). */
+html:not([data-theme="calm"]):not([data-motion="off"]) [data-motion-dir="fwd"] > .pr-body { animation: mm-q-fwd calc(340ms * var(--mm-scale)) var(--mm-ease) backwards; }
+html:not([data-theme="calm"]):not([data-motion="off"]) [data-motion-dir="back"] > .pr-body { animation: mm-q-back calc(340ms * var(--mm-scale)) var(--mm-ease) backwards; }
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) .qv:is(.mm-sweep-fwd, .mm-sweep-back) { position: relative; isolation: isolate; overflow: clip; }
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) .qv:is(.mm-sweep-fwd, .mm-sweep-back)::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; border-radius: inherit;
+  background: linear-gradient(105deg, transparent 30%, var(--mm-spec-mid) 42%, var(--mm-spec) 50%, var(--mm-spec-mid) 58%, transparent 70%);
+  opacity: 0;
+  animation: mm-sweep-fwd var(--mm-sweep-dur) var(--mm-ease) 120ms backwards;
+}
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) .qv.mm-sweep-back::before { animation-name: mm-sweep-back; }
+
+/* ---------- 6. answer feedback, amplified (lane A classes are the triggers) ----------
+   correct (.m-fb-pop): bigger spring pop + a radial specular burst from the centre (::before)
+   swept (.m-fb-sweep, also on the missed-correct option): brighter, wider band (::after)
+   wrong (.m-fb-shake): damped deformation wobble instead of the flat shake */
+html:not([data-theme="calm"]):not([data-motion="off"]) .opt.m-fb-pop { animation: mm-pop var(--mm-fb-dur) var(--mm-ease); }
+html:not([data-theme="calm"]):not([data-motion="off"]) .opt.m-fb-shake { animation: mm-wobble var(--mm-fb-dur) linear; }
+html:not([data-theme="calm"]):not([data-motion="off"]) .opt.m-fb-sweep::after {
+  background: linear-gradient(105deg, transparent 22%, var(--mm-spec-mid) 38%, var(--mm-burst) 50%, var(--mm-spec-mid) 62%, transparent 78%);
+  animation-name: mm-burst; animation-duration: calc(720ms * var(--mm-scale));
+}
+html:not([data-theme="calm"])[data-mm]:not([data-motion="off"]) .opt.m-fb-pop::before {
+  background: radial-gradient(60% 120% at 50% 50%, var(--mm-burst), var(--mm-spec-mid) 45%, transparent 72%);
+  translate: none;
+  animation: mm-flash calc(620ms * var(--mm-scale)) var(--mm-ease) 40ms backwards;
+}
+
+} /* end prefers-reduced-motion: no-preference */
+
+/* ---------- safety nets ---------- */
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-theme="calm"]) :is(.site-header, .bottom-nav, .pr-top, .pr-foot, .btn, a.tile, .rows > li, .opt, .key, .qv)::before,
+  html:not([data-theme="calm"]) :is(.bottom-nav, .pr-top, .pr-foot, .opt)::after { animation: none !important; transition: none !important; }
+  html:not([data-theme="calm"]) :is(.opt, .pr-body, .gm-canvas) { animation: none !important; filter: none !important; }
+  html:not([data-theme="calm"])::view-transition-group(*),
+  html:not([data-theme="calm"])::view-transition-image-pair(*),
+  html:not([data-theme="calm"])::view-transition-old(*),
+  html:not([data-theme="calm"])::view-transition-new(*) { animation: none !important; }
+}
+@media print {
+  html:not([data-theme="calm"]) :is(.btn, a.tile, .rows > li, .opt, .key, .qv)::before,
+  html:not([data-theme="calm"]) :is(.site-header, .bottom-nav, .pr-top, .pr-foot)::after { content: none !important; }
+}

@@ -1,0 +1,262 @@
+---
+import Base from '../../layouts/Base.astro';
+import { registry, publishedSessions, publishedCount, gradingExcludedCount, challenges, missingSessions, sessionBlocks } from '../../lib/site';
+import { brandExpr } from '../../lib/assets';
+import { envOf, notFound } from '../../lib/page';
+import { challengePath, codeExample, blockDisplayName, SITE_ORIGIN } from '../../lib/ids';
+import { shareGroupHtml } from '../../lib/share';
+import { sessionLabelOf, sessionRangeLabelOf, sessionListLabelOf, sessionUnitOf, sessionGroupLabelOf, curriculumLabelOf, codePrefixOf } from '../../components/qual-labels';
+import { SUMMARY_KEY } from '../../lib/summary';
+import { ICON } from '../../lib/icons';
+const env = envOf(Astro);
+const { qual } = Astro.params;
+// registry() applies the publication + rights gate (null -> 404)
+const reg = qual ? await registry(env, qual) : null;
+if (!reg) return notFound(Astro);
+const [ss, total, excludedN, allChs, missing, blocks] = await Promise.all([
+  publishedSessions(env, qual!), publishedCount(env, qual!), gradingExcludedCount(env, qual!),
+  challenges(env), missingSessions(env, qual!), sessionBlocks(env, qual!),
+]);
+const hasCurr = !!reg.curriculum;
+const chs = allChs.filter((c) => c.qualificationId === qual);
+const minS = Math.min(...ss.map((s) => s.session)), maxS = Math.max(...ss.map((s) => s.session));
+const plannedN = reg.plannedSessions?.length || ss.length;
+// no-JS target of the random tile: first question (official order) of the latest session
+const firstB = blocks.find((b) => b.session === maxS)?.blocks[0];
+const firstHref = firstB ? `/${qual}/q/${maxS}-${firstB.block}-${String(firstB.first).padStart(3, '0')}/` : `/${qual}/sessions/`;
+// per-qualification wording (config naming/structure; defaults = current copy)
+const unit = sessionUnitOf(reg), byGroup = sessionGroupLabelOf(reg), range = sessionRangeLabelOf(reg, minS, maxS);
+// block id -> code display name (mirrors lib/ids questionCode for the hero's resume line)
+const codeBlocks = Object.fromEntries([...new Set(blocks.flatMap((s) => s.blocks.map((b) => b.block)))].map((b) => [b, blockDisplayName(qual!, b)]));
+---
+<Base title={`${reg.displayName}｜臥薪嘗胆`} qual={reg} nav="home" wide description={`${reg.displayName}の過去問（${range}・${total}問）を演習できます。`}>
+  <section class="page-top" slot="top">
+    <div class="wrap">
+      <p class="eyebrow">{reg.authority}・{minS === maxS ? sessionLabelOf(reg, minS) : range}・{ss.length}{unit}分{missing.length ? `（全${plannedN}${unit}中・${sessionListLabelOf(reg, missing)}は準備中）` : ''}・{total.toLocaleString('ja-JP')}問</p>
+      <div class="qual-title-row">
+        <h1 class="page-title">{reg.displayName}</h1>
+        <details class="share-pop qual-share"><summary class="icon-btn qual-share-btn">この試験を共有する</summary><Fragment set:html={shareGroupHtml({ title: `${reg.displayName}｜臥薪嘗胆`, hashtags: ['臥薪嘗胆', reg.displayName], url: `${SITE_ORIGIN}/${qual}/`, label: 'この試験を共有' })} /></details>
+      </div>
+      <div class="home-top">
+        <section class="hero" data-hero aria-labelledby="hero-title" data-expr-normal={brandExpr('normal')} data-expr-thinking={brandExpr('thinking')} data-expr-encourage={brandExpr('encourage')} data-expr-joy={brandExpr('joy')} data-expr-cheer={brandExpr('cheer')}>
+          <span class="kuma-stand"><img class="kuma kuma-hero" data-hero-kuma src={brandExpr('normal')} alt="薪KUMA" width="200" height="200"></span>
+          <div class="hero-body">
+            <h2 id="hero-title" data-hero-title><span class="js-only">まずは10問から</span><span class="nojs-only">{byGroup}に解く</span></h2>
+            <p class="hero-meta" data-hero-sub><span class="js-only">全{total.toLocaleString('ja-JP')}問からランダムに10問。登録なしで、すぐ解けます。</span><span class="nojs-only">{range}の問題を、{unit}ごとに本番の順で読めます。</span></p>
+            <div class="progress" data-hero-runbar hidden aria-hidden="true"><span data-hero-runfill style="width:0%"></span></div>
+            <a class="btn btn-primary btn-cta" href={`/${qual}/sessions/`} data-hero-cta data-start={JSON.stringify({ qual, kind: 'random', title: 'ランダム10問', count: 10 })}><span class="js-only">まずは10問試してみる</span><span class="nojs-only">{byGroup}の一覧へ</span></a>
+          </div>
+        </section>
+
+        <section class="prog-card" data-progress hidden aria-labelledby="prog-title">
+          <h2 class="h2" id="prog-title">進捗</h2>
+          <p class="prog-top"><span class="prog-pct"><span data-pct>0%</span><small>完了</small></span><span class="prog-rest" data-rest></span></p>
+          <div class="progress" aria-hidden="true"><span data-bar style="width:0%"></span></div>
+          <p class="prog-fig">解いた問題 <span class="stat-num" data-solved>0</span> / <span data-denom>{(total - excludedN).toLocaleString('ja-JP')}</span>問　正答率 <strong data-acc>—</strong></p>
+          <p class="meta">採点除外の{excludedN}問は分母・分子から除外。全員正解は正解として集計。</p>
+        </section>
+      </div>
+      {/* FLASH fix: paint the history-dependent hero / progress card synchronously, before first
+          paint, from the localStorage mirror (gashin-summary-{qual}) + run state. Until a state is
+          known the hero text stays invisible (CSS: [data-hero]:not([data-state])) instead of showing
+          the first-visit copy. The module script below repaints with the IndexedDB values. */}
+      <script is:inline define:vars={{ gsQual: qual, gsSumKey: SUMMARY_KEY(qual!), gsTotal: total, gsExcluded: excludedN, gsCodeBlocks: codeBlocks, gsCodePrefix: codePrefixOf(reg), gsByGroup: byGroup }}>
+        (function () {
+          var H = (window.__gsHome = {});
+          var hero = document.querySelector('[data-hero]');
+          if (!hero) return;
+          var $ = function (s, r) { return (r || document).querySelector(s); };
+          var kuma = $('[data-hero-kuma]', hero), title = $('[data-hero-title]', hero), sub = $('[data-hero-sub]', hero), cta = $('[data-hero-cta]', hero);
+          var runbar = $('[data-hero-runbar]', hero), runfill = $('[data-hero-runfill]', hero);
+          var orig = { title: title.innerHTML, sub: sub.innerHTML, cta: cta.innerHTML, href: cta.getAttribute('href'), start: cta.getAttribute('data-start') };
+          var denom = gsTotal - gsExcluded;
+          // = toLocaleString('ja-JP') for integers, without paying for Intl initialisation before first paint
+          var fmt = function (n) { return String(Math.round(Number(n))).replace(/\B(?=(\d{3})+(?!\d))/g, ','); };
+          var QID = /^([a-z][a-z-]*)-([0-9]+)-([A-Za-z]+)-([0-9]{3})$/;
+          // mirrors lib/ids questionCodePrefixed / questionPath
+          var code = function (id) { var m = QID.exec(id); if (!m) return id; return (m[1] === gsQual ? gsCodePrefix : '') + m[2] + (m[1] === gsQual ? gsCodeBlocks[m[3]] || m[3] : m[3]) + Number(m[4]); };
+          var qpath = function (id) { var m = QID.exec(id); return m ? '/' + m[1] + '/q/' + m[2] + '-' + m[3] + '-' + m[4] + '/' : null; };
+          H.readSum = function () { try { var s = JSON.parse(localStorage.getItem(gsSumKey) || 'null'); return s && s.v === 1 && s.by ? s : null; } catch (e) { return null; } };
+          // mirrors client/run loadRun
+          H.readRun = function () { try { var r = JSON.parse(localStorage.getItem('gashin:' + gsQual + ':run') || 'null'); return r && r.v === 1 ? r : null; } catch (e) { return null; } };
+          var setKuma = function (k) { var v = hero.getAttribute('data-expr-' + k); if (v && kuma.getAttribute('src') !== v) kuma.setAttribute('src', v); };
+          // resume = client/run launch(): attach the run for this tab, open its host page
+          cta.addEventListener('click', function (e) {
+            if (hero.dataset.state !== 'resume') return;
+            var run = H.readRun();
+            var dest = run && !run.finishedAt && (run.challenge ? run.challenge.path : qpath(run.qids[run.index]));
+            if (!dest) return;
+            e.preventDefault();
+            try { sessionStorage.setItem('gashin:attach', run.id); } catch (err) { /* */ }
+            location.href = dest;
+          });
+          /** Paint hero + progress card. sum may be null (no mirror yet): then only the run-driven
+           *  resume state can be decided; returns false when the state is still unknown. */
+          H.paint = function (sum, run) {
+            var unfinished = !!(run && !run.finishedAt && run.qids && run.qids.length);
+            var answered = !!(sum && sum.attempted > 0);
+            var state = unfinished ? 'resume' : !sum ? null : sum.wrong > 0 ? 'review' : answered && sum.solved >= denom && denom > 0 ? 'complete' : answered ? 'today' : 'first';
+            if (!state) return false;
+            runbar.hidden = state !== 'resume';
+            if (state === 'first') {
+              setKuma('normal');
+              title.innerHTML = orig.title; sub.innerHTML = orig.sub; cta.innerHTML = orig.cta;
+              cta.setAttribute('href', orig.href);
+              if (orig.start) cta.setAttribute('data-start', orig.start);
+            } else {
+              cta.removeAttribute('data-start');
+              cta.setAttribute('href', orig.href);
+              if (state === 'resume') {
+                var cur = run.qids[run.index] || run.qids[0];
+                setKuma('thinking');
+                title.textContent = '解きかけの演習があります';
+                sub.textContent = run.title + (run.mode === 'mock' ? '（模試）' : '') + ' ' + (run.index + 1) + '/' + run.qids.length + '問目（' + code(cur) + '）・あと' + (run.qids.length - run.index) + '問';
+                runfill.style.width = Math.round((run.index / run.qids.length) * 100) + '%';
+                cta.textContent = '続きから解く';
+              } else if (state === 'review') {
+                setKuma('encourage');
+                title.textContent = '復習の分: 誤答 ' + sum.wrong + ' 問';
+                sub.textContent = '間違えた問題を、日をおいてもう一度。';
+                cta.textContent = '誤答を復習する';
+                cta.setAttribute('href', '/' + gsQual + '/review/#wrong');
+              } else if (state === 'complete') {
+                setKuma('cheer');
+                title.textContent = '全問を解き終えました';
+                sub.textContent = '収録の' + fmt(denom) + '問すべてに解答済みです。もう一周するなら' + gsByGroup + 'から。';
+                cta.textContent = gsByGroup + 'に解く';
+              } else {
+                setKuma('joy');
+                title.textContent = '今日の10問';
+                sub.textContent = 'まだ解いていない問題から、公式順に10問。';
+                cta.textContent = '今日の10問をはじめる';
+              }
+            }
+            hero.dataset.state = state;
+            var prog = $('[data-progress]');
+            if (sum) {
+              var pct = denom ? Math.round((sum.solved / denom) * 100) : 0;
+              $('[data-solved]').textContent = fmt(sum.solved);
+              $('[data-bar]').style.width = pct + '%';
+              $('[data-pct]').textContent = pct + '%';
+              $('[data-rest]').textContent = 'あと' + fmt(Math.max(0, denom - sum.solved)) + '問';
+              $('[data-acc]').textContent = sum.ok + sum.ng ? Math.round((sum.ok / (sum.ok + sum.ng)) * 100) + '%' : '—';
+              prog.hidden = !(answered || unfinished);
+            }
+            H.counts(sum);
+            return true;
+          };
+          /** review tile counts (rendered later in the page; called again from there) */
+          H.counts = function (sum) {
+            if (sum) H.sum = sum;
+            var s = H.sum, w = $('[data-wrong]'), b = $('[data-bm]');
+            if (!s || !w || !b) return;
+            w.textContent = String(s.wrong); b.textContent = String(s.bm);
+            document.documentElement.dataset.hist = 'ready';
+          };
+          var sum0 = H.readSum();
+          if (!H.paint(sum0, H.readRun()) || !sum0) {
+            // No mirror yet (first visit, or history written by an older build). If this
+            // browser has no history DB at all, it is a genuine first visit: show it now.
+            var dbName = 'gashin-history-' + gsQual;
+            if (indexedDB && indexedDB.databases) indexedDB.databases().then(function (list) {
+              if (H.real) return;
+              if (!list.some(function (d) { return d.name === dbName; })) H.paint({ v: 1, attempted: 0, solved: 0, ok: 0, ng: 0, wrong: 0, bm: 0, by: {} }, H.readRun());
+            }).catch(function () {});
+          }
+          // safety net: if the module script never runs, fall back to the static first-visit copy
+          setTimeout(function () { if (!hero.dataset.state) hero.dataset.state = 'first'; document.documentElement.dataset.hist = 'ready'; }, 5000);
+        })();
+      </script>
+    </div>
+  </section>
+
+  <div id="dash" data-qual={qual} data-total={total} data-excluded={excludedN}>
+    <div class="home-cols">
+      <div>
+        <section class="section">
+          <h2 class="h2">演習をはじめる</h2>
+          <div class="tiles">
+            <a class="tile row-main" href={`/${qual}/sessions/`}><span class="tile-ic" aria-hidden="true" set:html={ICON.calendar}></span><span class="tile-body"><span class="row-title">{byGroup}に解く</span><span class="row-sub">{range}を本番の順で</span></span><span class="tile-num"><b>{ss.length}</b>{unit}分</span><span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span></a>
+            <a class="tile row-main" href={`/${qual}/sessions/?mode=mock`}><span class="tile-ic" aria-hidden="true" set:html={ICON.timer}></span><span class="tile-body"><span class="row-title">模試モード</span><span class="row-sub">1{unit}分を通しで解く（採点は提出時）</span></span><span class="tile-num"></span><span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span></a>
+            <a class="tile row-main" href={firstHref} data-start={JSON.stringify({ qual, kind: 'random', title: 'ランダム10問', count: 10 })}><span class="tile-ic" aria-hidden="true" set:html={ICON.shuffle}></span><span class="tile-body"><span class="row-title">ランダム10問</span><span class="row-sub">すぐ試す</span></span><span class="tile-num"><b>10</b>問</span><span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span></a>
+            <a class="tile row-main" href={`/${qual}/fields/`}><span class="tile-ic" aria-hidden="true" set:html={ICON.grid}></span><span class="tile-body"><span class="row-title">分野別に解く</span><span class="row-sub">{hasCurr ? `${curriculumLabelOf(reg)}から${reg.curriculum?.partial ? '（一部の分野のみ）' : ''}` : '分類は準備中'}</span></span><span class="tile-num"></span><span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span></a>
+          </div>
+        </section>
+        {chs.length > 0 && (
+          <section class="section">
+            <h2 class="h2">チャレンジ</h2>
+            <div class="tiles">
+            {chs.map((c) => (
+              <a class="tile" href={challengePath(c.setId, c.version)}><span class="tile-ic" aria-hidden="true" set:html={ICON.flag}></span><span class="tile-body"><span class="tile-title">{c.title}</span><span class="tile-sub">同じURLで誰でも同じ問題に挑戦できます</span></span><span class="tile-num"><b>{c.questionIds.length}</b>問</span><span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span></a>
+            ))}
+            </div>
+          </section>
+        )}
+      </div>
+      <div>
+        <section class="section">
+          <h2 class="h2">復習</h2>
+          <div class="tiles">
+            <a class="tile row-main" href={`/${qual}/review/#wrong`}><span class="tile-ic" aria-hidden="true" set:html={ICON.retry}></span><span class="tile-body"><span class="row-title">間違えた問題</span><span class="row-sub">日をおいてもう一度</span></span><span class="tile-num"><b data-wrong data-hist-num>0</b>問</span><span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span></a>
+            <a class="tile row-main" href={`/${qual}/review/#bookmark`}><span class="tile-ic" aria-hidden="true" set:html={ICON.bookmark}></span><span class="tile-body"><span class="row-title">ブックマーク</span><span class="row-sub">あとで見返す問題</span></span><span class="tile-num"><b data-bm data-hist-num>0</b>問</span><span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span></a>
+          </div>
+          <script is:inline>window.__gsHome && window.__gsHome.counts && window.__gsHome.counts();</script>
+        </section>
+        <section class="section" id="search">
+          <h2 class="h2">問題番号で探す</h2>
+          <form class="code-search is-flush" data-code-search data-qual={qual} role="search" action="#" autocomplete="off">
+            <label for="cs-input" class="sr-only">問題番号</label>
+            <div class="cs-row"><input id="cs-input" type="search" inputmode="text" enterkeyhint="search" data-cs-input placeholder={`例: ${codeExample(qual!).code}`} aria-describedby="cs-msg"><button type="submit" class="btn btn-primary">探す</button></div>
+            <p id="cs-msg" class="cs-msg" data-cs-msg role="status" hidden></p>
+            <ul class="cs-cands" data-cs-cands hidden></ul>
+            <noscript><p class="meta">番号検索にはJavaScriptが必要です。<a href={`/${qual}/sessions/`}>{byGroup}の一覧</a>から探せます。</p></noscript>
+          </form>
+        </section>
+        <section class="section">
+          <h2 class="h2">その他</h2>
+          <div class="tiles">
+            <a class="tile row-main" href={`/${qual}/data/`}><span class="tile-ic" aria-hidden="true" set:html={ICON.data}></span><span class="tile-body"><span class="row-title">学習データ</span><span class="row-sub">記録のエクスポート・インポート</span></span><span class="tile-num"></span><span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span></a>
+            <a class="tile row-main" href="/about/"><span class="tile-ic" aria-hidden="true" set:html={ICON.info}></span><span class="tile-body"><span class="row-title">このサイトについて</span><span class="row-sub">出典・検証方針・免責</span></span><span class="tile-num"></span><span class="tile-arrow" aria-hidden="true" set:html={ICON.arrow}></span></a>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+</Base>
+<script>
+  import { getAll, writeSummary, markHistReady } from '../../client/db';
+  import { loadRun, loadIndex, byOfficialOrder } from '../../client/run';
+  import { startFromSpec, wireStarts } from '../../client/start';
+  import { initCodeSearch } from '../../client/codesearch';
+  import type { HistSummary } from '../../lib/summary';
+  wireStarts();
+  initCodeSearch();
+  const dash = document.getElementById('dash')!;
+  const qual = dash.dataset.qual!;
+  // painter defined by the inline script next to the hero (shared so both paths render identically)
+  const H = (window as unknown as { __gsHome: { paint: (s: HistSummary, r: ReturnType<typeof loadRun>) => boolean; real?: boolean } }).__gsHome;
+  const hero = document.querySelector<HTMLElement>('[data-hero]')!;
+  const heroCta = hero.querySelector<HTMLAnchorElement>('[data-hero-cta]')!;
+  (async () => {
+    let recs: Awaited<ReturnType<typeof getAll>> = {};
+    try { recs = await getAll(qual); } catch { /* storage unavailable */ }
+    // self-heal the mirror with the real numbers, then repaint (same values → no visible change)
+    const sum = writeSummary(qual, recs);
+    H.real = true;
+    H.paint(sum, loadRun(qual));
+    markHistReady();
+    // hero state machine (design-nav-research §3.3): resume > review > complete > today > first.
+    // Text/state are painted by __gsHome.paint; the resume click is wired there too.
+    heroCta.addEventListener('click', async (e) => {
+      if (hero.dataset.state !== 'today') return;
+      e.preventDefault();
+      try {
+        const idx = await loadIndex(qual);
+        const fresh = idx.questions.map((q) => q.id).filter((id) => !recs[id] || !recs[id].attempts).sort(byOfficialOrder);
+        const qids = fresh.slice(0, 10);
+        if (qids.length) await startFromSpec({ qual, kind: 'random', title: '今日の10問', qids });
+        else location.href = heroCta.href;
+      } catch { /* fall back to the static link */ location.href = heroCta.href; }
+    });
+  })();
+</script>

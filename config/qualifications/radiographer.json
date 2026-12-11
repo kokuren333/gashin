@@ -1,0 +1,225 @@
+{
+  "schemaVersion": "2.0",
+  "id": "radiographer",
+  "displayName": "診療放射線技師国家試験",
+  "authority": "厚生労働省",
+  "urlSlug": "radiographer",
+  "publicationStatus": "published",
+  "sessions": [
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78
+  ],
+  "plannedSessions": [
+    69,
+    70,
+    71,
+    72,
+    73,
+    74,
+    75,
+    76,
+    77,
+    78
+  ],
+  "curriculum": null,
+  "license": {
+    "commercial_use": "allowed",
+    "redistribution": "allowed",
+    "modification": "allowed",
+    "attribution_required": true,
+    "notification_required": false,
+    "permission_required": false,
+    "third_party_content": "review_required",
+    "terms_url": "https://www.mhlw.go.jp/chosakuken/index.html",
+    "pdl_url": "https://www.digital.go.jp/resources/open_data/public_data_license_v1.0",
+    "terms_coverage": "厚生労働省ホームページのコンテンツは、特記・権利表記がない限り公共データ利用規約（第1.0版）で利用可（商用可・出典明記・加工時は加工明記）。同ページ別紙（chosakuken/exhibit.html）の適用外リストはシンボルマーク類・労働委員会関係データベース等のみで、国家試験問題は含まれない（2026-12-10 一次資料で確認）。コンテンツ中の第三者権利（図表・写真等）はPDLの対象外で、権利は rights-exceptions と非公表図の取扱いで個別管理する。試験固有の転載条件は問題公開ページに確認されていない（2026-12-09調査・2026-12-10再確認）。",
+    "verified_at": "2026-12-10",
+    "terms_title": "利用規約・リンク・著作権等",
+    "reproduction": true,
+    "excludedSubjects": [],
+    "notification": {
+      "required": false,
+      "recordedAt": null,
+      "note": null
+    }
+  },
+  "rightsExceptionsFile": "config/rights-exceptions/radiographer.json",
+  "deploymentMode": "A",
+  "shortName": "診療放射線技師",
+  "sortOrder": 70,
+  "category": "医療系",
+  "licenseRegistryId": "radiographer",
+  "naming": {
+    "sessionTemplate": "第{n}回",
+    "sessionUnit": "回",
+    "sessionGroupLabel": "年度別",
+    "bookletLabel": "冊子",
+    "blockKind": "ブロック",
+    "blockLabels": {
+      "AM": "午前",
+      "PM": "午後"
+    },
+    "blockTitles": {
+      "AM": "午前",
+      "PM": "午後"
+    }
+  },
+  "structure": {
+    "blocks": [
+      {
+        "id": "AM",
+        "label": "午前"
+      },
+      {
+        "id": "PM",
+        "label": "午後"
+      }
+    ],
+    "curriculumKind": "exam-standard",
+    "curriculumLabel": "出題基準"
+  },
+  "papers": [
+    {
+      "id": "AM",
+      "label": "午前",
+      "shortLabel": "AM",
+      "order": 1,
+      "numbering": "restart",
+      "aliases": [
+        "午前",
+        "AM",
+        "前"
+      ],
+      "subject": null
+    },
+    {
+      "id": "PM",
+      "label": "午後",
+      "shortLabel": "PM",
+      "order": 2,
+      "numbering": "restart",
+      "aliases": [
+        "午後",
+        "PM",
+        "後"
+      ],
+      "subject": null
+    }
+  ],
+  "attribution": {
+    "sourceTemplate": "出典: {authority}ウェブサイト",
+    "answerSourceLabel": "正答",
+    "questionSourceTemplate": "出典: {session}{exam} {blockCode}問題 {pages}{sourcePdf}／{answerSourceLabel}: {authority}公表の{answerSourceLabel}",
+    "licenseNote": "公共データ利用規約 第1.0版に基づき、転記・レイアウト変更等の加工を行っています"
+  },
+  "compactCode": {
+    "prefix": "放",
+    "example": {
+      "code": "78PM40",
+      "session": 78,
+      "block": "PM",
+      "number": 40
+    },
+    "explainTemplate": "「{code}」は第{session}回・{block}・{number}番です。AM／PM（午前／午後でも可）と番号で指定します。"
+  },
+  "sessionEntries": [
+    {
+      "key": "69",
+      "label": "第69回",
+      "session": 69,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "70",
+      "label": "第70回",
+      "session": 70,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "71",
+      "label": "第71回",
+      "session": 71,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "72",
+      "label": "第72回",
+      "session": 72,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "73",
+      "label": "第73回",
+      "session": 73,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "74",
+      "label": "第74回",
+      "session": 74,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "75",
+      "label": "第75回",
+      "session": 75,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "76",
+      "label": "第76回",
+      "session": 76,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "77",
+      "label": "第77回",
+      "session": 77,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    },
+    {
+      "key": "78",
+      "label": "第78回",
+      "session": 78,
+      "year": null,
+      "term": null,
+      "status": "published",
+      "codeAliases": []
+    }
+  ]
+}
